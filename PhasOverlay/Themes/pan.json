@@ -1,0 +1,21 @@
+{
+  "name": "Pan",
+  "group": "pride",
+  "colors": {
+    "accent": "#FF4FA3",
+    "stripe": ["#FF218C", "#FFD800", "#21B1FF"],
+    "background": "#111114",
+    "panel": "#1C1C21",
+    "border": "#31303A",
+    "text": "#F3F0F4",
+    "textDim": "#B1ADB6"
+  },
+  "gradients": {
+    "windowBackground": ["#F2260818", "#F2121114", "#F2061C26"],
+    "panelBackground": ["#FF2A091B", "#FF100F12", "#FF061F2A"],
+    "accentFill": ["#FFFF218C", "#FFFFD800", "#FF21B1FF"],
+    "outline": ["#FFFF218C", "#FFFFD800", "#FF21B1FF"],
+    "divider": ["#00FF218C", "#99FFD800", "#0021B1FF"],
+    "headline": ["#FFFF4FA3", "#FFFFD800", "#FF21B1FF"]
+  }
+}

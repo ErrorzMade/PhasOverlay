@@ -19,7 +19,7 @@ namespace PhasOverlay
         public static extern short GetAsyncKeyState(int vKey);
 
         [DllImport("winmm.dll")]
-        private static extern long mciSendString(string command, string returnValue, int returnLength, IntPtr winHandle);
+        private static extern long mciSendString(string command, string? returnValue, int returnLength, IntPtr winHandle);
 
         [DllImport("user32.dll")]
         private static extern IntPtr GetForegroundWindow();
@@ -39,6 +39,19 @@ namespace PhasOverlay
         [StructLayout(LayoutKind.Sequential)]
         private struct NativePoint { public int X; public int Y; }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct CursorInfo { public int Size; public int Flags; public IntPtr Handle; public NativePoint Position; }
+
+        [DllImport("user32.dll")]
+        private static extern bool GetCursorInfo(ref CursorInfo info);
+
+        /// <summary>False while a game hides the cursor (mouse look), so nothing follows a cursor the player cannot see.</summary>
+        private static bool CursorVisible()
+        {
+            var info = new CursorInfo { Size = Marshal.SizeOf<CursorInfo>() };
+            return GetCursorInfo(ref info) && (info.Flags & 1) != 0 && info.Handle != IntPtr.Zero;
+        }
+
         private const int GWL_EXSTYLE = -20;
         private const int WS_EX_TRANSPARENT = 0x20;
 
@@ -52,6 +65,9 @@ namespace PhasOverlay
         private NotificationWindow _notifWin;
 
         private uint _phasmoProcessId = 0;
+        // The last foreground window found not to be the game, so a background app costs one lookup, not 20 a second.
+        private IntPtr _lastOtherForeground;
+        private uint _lastOtherProcessId;
 
         private bool _k1Last = false, _k2Last = false, _k3Last = false;
         private bool _k4Last = false, _k5Last = false, _k6Last = false, _k7Last = false;
@@ -74,7 +90,6 @@ namespace PhasOverlay
         public double MasterVolume = 1.0;
         public int EvidenceLimit = 3;
 
-        // Kept in sync by Settings/Welcome/Evidence; these produce BaseHuntDuration.
         public int DifficultyIndex = 1;   // 0 Amateur .. 4 Insanity, 5 Weekly, 6 Custom
         public int MapSizeIndex = 0;      // 0 Small, 1 Medium, 2 Large
         public int CustomDurationIndex = 1; // 0 Low, 1 Med, 2 High (only used when Custom)
@@ -82,10 +97,28 @@ namespace PhasOverlay
         public const int DiffWeekly = 5;
         public const int DiffCustom = 6;
 
+        /// <summary>Evidence the game gives on a preset difficulty, or null where it is not fixed by the
+        /// preset (Weekly brings its own, Custom is free).</summary>
+        public static int? PresetEvidence(int difficulty) => difficulty switch
+        {
+            0 or 1 or 2 => 3,
+            3 => 2,
+            4 => 1,
+            _ => null
+        };
+
+        public void ApplyPresetEvidence()
+        {
+            if (PresetEvidence(DifficultyIndex) is int given) EvidenceLimit = given;
+        }
+
+        public readonly CustomDifficulties Customs = new(Path.Combine(SettingsFile.Folder, "difficulties.json"));
+        public CustomValues CurrentCustomValues => new(EvidenceLimit, CustomDurationIndex, SpeedMultiplierToIndex(SpeedMultiplierSetting));
+
         // Non-null only while DifficultyIndex == DiffWeekly.
         public WeeklyEntry? ActiveWeekly = null;
 
-        // Hunt-length lookup (unchanged game values): [durationTier, mapSize] -> seconds.
+        // [durationTier, mapSize] in seconds, the game's values.
         private static readonly double[,] HuntTimes = {
             { 15.0, 30.0, 40.0 },
             { 20.0, 40.0, 50.0 },
@@ -103,14 +136,12 @@ namespace PhasOverlay
             return 1;
         }
 
-        /// <summary>Recomputes BaseHuntDuration from the current difficulty/custom/map selection.</summary>
         public void RecomputeHuntDuration()
         {
             int map = Math.Clamp(MapSizeIndex, 0, 2);
             BaseHuntDuration = HuntTimes[ResolveHuntTier(), map];
         }
 
-        /// <summary>Applies a weekly challenge's fixed settings and recomputes hunt length.</summary>
         public void ApplyWeekly(WeeklyEntry w)
         {
             _authoritativeWeeklyHuntTier = null;
@@ -122,20 +153,24 @@ namespace PhasOverlay
             RecomputeHuntDuration();
         }
 
-        /// <summary>Lets an open Evidence tracker mirror match changes made in Settings live.</summary>
         public void NotifyMatchSettingsChanged() => _evidenceWin?.SyncMatchControls();
 
         public event Action<WeeklyUpdateResult>? WeeklyDataStateChanged;
 
         public int OverlayPosition = 1;
-        public bool IsOverlayEvHidden = false; // Tracks manual visibility toggle
+        /// <summary>Spot of the evidence panel, numbered like the timers': 0 Top Left, 1 Top Centre, 2 Top Right.</summary>
+        public int EvidencePosition = 2;
+        public bool IsOverlayEvHidden = false;
 
         public DateTime LastSettingsPreviewTime = DateTime.MinValue;
         public bool IsTutorialActive = false;
 
         // Lets the map hold key through during onboarding's hold-the-map lesson.
         public bool TutorialMapHold;
+        public bool TutorialShowsGhosts;
+        public bool TutorialShowsEvidence;
         private bool _mapDemo;
+        private (string Map, string Version) _mapDemoSelection = ("", "");
 
         public readonly ModuleMode[] ModuleModes =
         {
@@ -214,19 +249,25 @@ namespace PhasOverlay
             }
         }
 
-        private SettingsWindow _settingsWin = null;
-        private UpdateWindow _updateWin = null;
+        private SettingsWindow? _settingsWin;
+#if !PORTABLE
+        private UpdateWindow? _updateWin;
+#endif
         private bool _wasFirstRun;
 
         // Which monitor the overlay lives on. Out-of-range values fall back to primary, so a
         // config written on a two-monitor setup still works after one is unplugged.
         public int DisplayIndex = DisplayService.PrimaryIndex();
-        private EvidenceWindow _evidenceWin = null;
-        private MapWindow _mapWin = null;
+        /// <summary>Where the Evidence and Maps windows open; -1 is the overlay's display. The held map always uses the overlay's.</summary>
+        public int EvidenceDisplay = -1, MapDisplay = -1;
+        public int EvidenceDisplayIndex => ResolveDisplay(EvidenceDisplay);
+        public int MapDisplayIndex => ResolveDisplay(MapDisplay);
+        private int ResolveDisplay(int chosen) => chosen >= 0 && chosen < DisplayService.GetDisplays().Count ? chosen : DisplayIndex;
+        private EvidenceWindow _evidenceWin = null!;
+        private MapWindow? _mapWin;
         private MapOverlayWindow? _mapOverlay;
 
-        // Parsed key-by-key so one malformed value can't abort the whole load. WriteAllLines isn't
-        // atomic, so a kill mid-save can leave a half-written config.
+        // Parsed key by key so one malformed value cannot abort the whole load.
         private static int ReadInt(Dictionary<string, string> d, string key, int fallback)
         {
             return d.TryGetValue(key, out var s) && int.TryParse(s, out var v) ? v : fallback;
@@ -235,23 +276,20 @@ namespace PhasOverlay
         private static double ReadDouble(Dictionary<string, string> d, string key, double fallback)
         {
             if (!d.TryGetValue(key, out var s)) return fallback;
-            // Accept both invariant and local separators so a config survives a locale change.
-            if (double.TryParse(s, System.Globalization.NumberStyles.Any,
-                                System.Globalization.CultureInfo.InvariantCulture, out var inv)) return inv;
-            if (double.TryParse(s, out var cur)) return cur;
-            return fallback;
+            return SettingsFile.TryReadNumber(s, out var value) && double.IsFinite(value) ? value : fallback;
         }
 
-        private static readonly Dictionary<string, System.Windows.Media.Brush> _brushCache = new();
-        private static System.Windows.Media.Brush GetBrush(string hex)
+        private static System.Windows.Media.Brush GetBrush(string hex) => ThemeService.Brush(hex);
+
+        private System.Windows.Media.Brush BgBrush => TopCenterBorder.Background;
+
+        private void ApplyThemePanels()
         {
-            if (!_brushCache.TryGetValue(hex, out var brush))
-            {
-                brush = (System.Windows.Media.Brush)new BrushConverter().ConvertFromString(hex);
-                brush.Freeze();
-                _brushCache[hex] = brush;
-            }
-            return brush;
+            var panel = ThemeService.OverlayPanelBrush();
+            panel.Opacity = TopCenterBorder.Background.Opacity;
+            TopCenterBorder.Background = panel;
+            _ghostCardBrush.Color = ThemeService.MapColor("#FF1C1C1F");
+            _ghostTagBrush.Color = ThemeService.MapColor("#FF2A2A2E");
         }
 
         // Below this the evidence panel's cards and dim text lose their backing and read as broken.
@@ -292,6 +330,8 @@ namespace PhasOverlay
         public MainWindow()
         {
             InitializeComponent();
+            ApplyThemePanels();
+            ThemeService.Changed += ApplyThemePanels;
             LoadSettings();
             ((App)Application.Current).InitializeTray(this);
 
@@ -311,28 +351,84 @@ namespace PhasOverlay
             _gameLoop.Start();
 
             ((App)Application.Current).InitializeWeeklyRefresh(this);
-            _ = CheckForAppUpdateAsync();
+            _ = StartupChecksAsync();
 
+#if !PORTABLE
             _ = MapDataUpdater.CheckAsync();
+#endif
         }
 
-        /// <summary>Shows the update prompt if a newer release is published. Notify-only.</summary>
+#if !PORTABLE
+        /// <summary>version.json decides whether to prompt; GitHub is only asked once it says there is an update.</summary>
         private async Task CheckForAppUpdateAsync()
         {
+            if (AppUpdater.JustUpdatedTo is string updatedTo)
+            {
+                ShowUpdateWindow(new UpdateWindow(updatedTo, DisplayIndex));
+                return;
+            }
+
             // The welcome flow already owns the screen on first run, and a fresh download is current.
             if (_wasFirstRun) return;
 
-            var info = await UpdateService.CheckAsync();
-            if (info == null) return;
+            var info = await RefreshUpdateStateAsync();
+            if (info == null || info.Version == UpdateService.GetSkippedVersion()) return;
+            await OfferUpdateAsync(info);
+        }
 
+        internal AppUpdateState UpdateState { get; private set; }
+        internal string? AvailableUpdate { get; private set; }
+        internal event Action? UpdateStateChanged;
+
+        /// <summary>The Settings button: a skipped version is offered again, since the user asked.</summary>
+        internal async Task CheckForUpdatesNowAsync()
+        {
+            if (UpdateState == AppUpdateState.Checking) return;
+            var info = await RefreshUpdateStateAsync();
+            if (info != null) await OfferUpdateAsync(info);
+        }
+
+        private async Task<UpdateInfo?> RefreshUpdateStateAsync()
+        {
+            SetUpdateState(AppUpdateState.Checking, null);
+            var (reached, latest) = await UpdateService.FetchLatestAsync();
+            var newer = latest != null && latest.Version > UpdateService.CurrentVersion ? latest : null;
+            SetUpdateState(!reached ? AppUpdateState.Failed : newer != null ? AppUpdateState.Available : AppUpdateState.UpToDate,
+                newer?.VersionLabel);
+            return newer;
+        }
+
+        private void SetUpdateState(AppUpdateState state, string? available)
+        {
             Dispatcher.Invoke(() =>
             {
-                if (_updateWin != null) return;
-                _updateWin = new UpdateWindow(info, DisplayIndex);
-                _updateWin.Closed += (s, e) => _updateWin = null;
-                _updateWin.Show();
+                UpdateState = state;
+                AvailableUpdate = available;
+                UpdateStateChanged?.Invoke();
             });
         }
+
+        private async Task OfferUpdateAsync(UpdateInfo info)
+        {
+            var download = await AppUpdater.FindAsync();
+            AppLog.Info($"Update {info.VersionLabel} published, {(download != null ? "can install it" : "sending to the download page")}");
+
+            Dispatcher.Invoke(() => ShowUpdateWindow(new UpdateWindow(info, download, DisplayIndex)));
+        }
+
+        private void ShowUpdateWindow(UpdateWindow window)
+        {
+            if (_updateWin != null)
+            {
+                window.Close();
+                _updateWin.Activate();
+                return;
+            }
+            _updateWin = window;
+            _updateWin.Closed += (s, e) => _updateWin = null;
+            _updateWin.Show();
+        }
+#endif
 
         internal void ApplyWeeklyRefreshResult(WeeklyUpdateResult result)
         {
@@ -358,12 +454,13 @@ namespace PhasOverlay
             base.OnSourceInitialized(e);
             _hwnd = new WindowInteropHelper(this).Handle;
             ApplyClickThrough(true);
+            StartDiagnostics();
+            LoadDiscordStatus();
         }
 
         /// <summary>
-        /// Adds/removes WS_EX_TRANSPARENT on the overlay window. This is the only thing that
-        /// makes clicks reach another process (Phasmophobia). Answering WM_NCHITTEST with
-        /// HTTRANSPARENT only falls through to windows on our own thread, which is useless here.
+        /// Only WS_EX_TRANSPARENT passes clicks to another process. HTTRANSPARENT falls through to
+        /// windows on the same thread, so it never reaches the game.
         /// </summary>
         private void ApplyClickThrough(bool enabled)
         {
@@ -371,11 +468,34 @@ namespace PhasOverlay
 
             _clickThrough = enabled;
 
+            CheckExStyle("before a click-through change");
             int ex = GetWindowLong(_hwnd, GWL_EXSTYLE);
-            SetWindowLong(_hwnd, GWL_EXSTYLE, enabled ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT);
+            int next = enabled ? ex | WS_EX_TRANSPARENT : ex & ~WS_EX_TRANSPARENT;
+            SetWindowLong(_hwnd, GWL_EXSTYLE, next);
+            NoteExStyleWritten(next);
         }
 
-        /// <summary>Screen-pixel hit test against an element's on-screen rectangle.</summary>
+        // The ghost list is the only interactive part of the overlay. One area over the whole visible list, gaps and
+        // scroll bar included, so a scroll that lands between two cards keeps scrolling. In overlay units, so it scales.
+        private const double GhostListMargin = 4;
+
+        private bool IsOverGhostCard(int screenX, int screenY)
+        {
+            var list = OverlayGhostScroller;
+            if (list == null || !list.IsVisible || OverlayGhostList.Children.Count == 0) return false;
+            if (list.ActualWidth <= 0 || list.ActualHeight <= 0) return false;
+            try
+            {
+                Point topLeft = list.PointToScreen(new Point(-GhostListMargin, -GhostListMargin));
+                Point bottomRight = list.PointToScreen(new Point(list.ActualWidth + GhostListMargin, list.ActualHeight + GhostListMargin));
+                return screenX >= topLeft.X && screenX < bottomRight.X && screenY >= topLeft.Y && screenY < bottomRight.Y;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         private static bool IsPointOverElement(FrameworkElement element, int screenX, int screenY)
         {
             if (element == null || !element.IsVisible) return false;
@@ -403,9 +523,8 @@ namespace PhasOverlay
         private static extern IntPtr GetAncestor(IntPtr hWnd, uint flags);
 
         /// <summary>
-        /// True when one of this app's other windows sits under the cursor. WindowFromPoint skips
-        /// click-through windows, so the overlay itself never answers here, and a tracker window
-        /// overlapping the evidence column keeps its own clicks.
+        /// True when another of this app's windows is under the cursor, so a tracker over the ghost
+        /// list keeps its clicks. WindowFromPoint skips click-through windows.
         /// </summary>
         private bool OtherAppWindowAt(NativePoint cursor)
         {
@@ -424,10 +543,8 @@ namespace PhasOverlay
         }
 
         /// <summary>
-        /// Keeps the overlay click-through everywhere except the evidence panel, which is the
-        /// only interactive surface (its ghost cards open the tracker). The timers panel is
-        /// therefore always click-through, and fades down while the cursor is over it. The
-        /// window gets no mouse events while transparent, so the cursor is polled instead.
+        /// Click-through everywhere except the ghost list. The window gets no mouse events while
+        /// transparent, so the cursor is polled.
         /// </summary>
         private void UpdateOverlayInputState()
         {
@@ -437,8 +554,8 @@ namespace PhasOverlay
                 return;
             }
 
-            bool overColumn = IsPointOverElement(EvidenceColumnBorder, cursor.X, cursor.Y);
-            ApplyClickThrough(!overColumn || OtherAppWindowAt(cursor));
+            bool overCard = IsOverGhostCard(cursor.X, cursor.Y);
+            ApplyClickThrough(!overCard || OtherAppWindowAt(cursor));
 
             if (TopCenterBorder == null) return;
 
@@ -485,10 +602,16 @@ namespace PhasOverlay
             else if (name == "Next") core = "PGDN";
             else if (name == "Prior") core = "PGUP";
             else if (name == "Capital") core = "CAPS";
-            else if (name == "Oem3") core = "`"; // Explicitly mapped to show the backtick
+            else if (name == "Oem3") core = "`";
             else core = name.ToUpper();
 
             return prefix + core;
+        }
+
+        /// <summary>Moves an already opened Evidence window to its display; a Maps window takes it the next time it opens.</summary>
+        public void ApplyWindowDisplays()
+        {
+            if (_evidenceWin != null && _evidenceWin.IsLoaded) DisplayService.CenterOn(_evidenceWin, EvidenceDisplayIndex);
         }
 
         /// <summary>Moves the overlay and its notification to the chosen monitor.</summary>
@@ -529,9 +652,11 @@ namespace PhasOverlay
                 return true;
             }
 
+            if (hWnd == _lastOtherForeground && processId == _lastOtherProcessId) return false;
+
             try
             {
-                var process = System.Diagnostics.Process.GetProcessById((int)processId);
+                using var process = System.Diagnostics.Process.GetProcessById((int)processId);
                 if (process.ProcessName.Equals("Phasmophobia", StringComparison.OrdinalIgnoreCase))
                 {
                     _phasmoProcessId = processId;
@@ -543,6 +668,8 @@ namespace PhasOverlay
                 return false;
             }
 
+            _lastOtherForeground = hWnd;
+            _lastOtherProcessId = processId;
             return false;
         }
 
@@ -560,12 +687,11 @@ namespace PhasOverlay
 
         private void ResetPulse(TextBlock target)
         {
-            target.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Colors.White);
+            target.SetResourceReference(TextBlock.ForegroundProperty, "TextStrongBrush");
         }
 
-        // True if the (possibly Shift-flagged) binding is currently held.
         // Base keys bound both plain and with Shift. Only those need a plain binding to reject
-        // Shift; anything else would just stop working while the player holds run.
+        // Shift; anything else would stop working while the player holds run.
         private static readonly HashSet<int> _contestedKeys = new();
 
         public static bool KeyHeld(int keyWithFlags, bool shiftDown)
@@ -577,18 +703,25 @@ namespace PhasOverlay
             return !shiftDown || !_contestedKeys.Contains(keyWithFlags & 0xFFFF);
         }
 
-        /// <summary>
-        /// Recomputed from the live bindings, so rebinding two actions onto one key restores the
-        /// exact-Shift rule for that key alone.
-        /// </summary>
+        private readonly int[] _bindings = new int[19];
+        private readonly int[] _bindingsSeen = new int[19];
+        private bool _contestedBuilt;
+
+        // Recomputed from the live bindings, so rebinding two actions onto one key restores the exact-Shift
+        // rule for that key alone.
         private void RefreshContestedKeys()
         {
-            int[] bindings =
-            {
-                KeySmudge, KeyCooldown, KeyHunt, KeyObambo, KeySpeedReset, KeyBloodMoon, KeyCursedHunt,
-                KeySpeedTap, KeySettings, KeyEvidence, KeyClear, KeyToggleEv,
-                KeyEv1, KeyEv2, KeyEv3, KeyEv4, KeyEv5, KeyEv6, KeyEv7
-            };
+            int[] bindings = _bindings;
+            bindings[0] = KeySmudge; bindings[1] = KeyCooldown; bindings[2] = KeyHunt; bindings[3] = KeyObambo;
+            bindings[4] = KeySpeedReset; bindings[5] = KeyBloodMoon; bindings[6] = KeyCursedHunt;
+            bindings[7] = KeySpeedTap; bindings[8] = KeySettings; bindings[9] = KeyEvidence; bindings[10] = KeyClear;
+            bindings[11] = KeyToggleEv; bindings[12] = KeyEv1; bindings[13] = KeyEv2; bindings[14] = KeyEv3;
+            bindings[15] = KeyEv4; bindings[16] = KeyEv5; bindings[17] = KeyEv6; bindings[18] = KeyEv7;
+
+            // Called every tick, but the answer only changes when a binding does.
+            if (_contestedBuilt && bindings.AsSpan().SequenceEqual(_bindingsSeen)) return;
+            bindings.CopyTo(_bindingsSeen, 0);
+            _contestedBuilt = true;
 
             _contestedKeys.Clear();
             for (int i = 0; i < bindings.Length; i++)
@@ -717,19 +850,20 @@ namespace PhasOverlay
         public void SyncEvidenceUI()
         {
             if (_evidenceWin == null) return;
-            UpdateEvText(Ev1Text, _evidenceWin.GetEvidenceState(1));
-            UpdateEvText(Ev2Text, _evidenceWin.GetEvidenceState(2));
-            UpdateEvText(Ev3Text, _evidenceWin.GetEvidenceState(3));
-            UpdateEvText(Ev4Text, _evidenceWin.GetEvidenceState(4));
-            UpdateEvText(Ev5Text, _evidenceWin.GetEvidenceState(5));
-            UpdateEvText(Ev6Text, _evidenceWin.GetEvidenceState(6));
-            UpdateEvText(Ev7Text, _evidenceWin.GetEvidenceState(7));
+            UpdateEvText(Ev1Text, _evidenceWin.GetEvidenceState(1), _evidenceWin.IsEvidenceSelectable(1));
+            UpdateEvText(Ev2Text, _evidenceWin.GetEvidenceState(2), _evidenceWin.IsEvidenceSelectable(2));
+            UpdateEvText(Ev3Text, _evidenceWin.GetEvidenceState(3), _evidenceWin.IsEvidenceSelectable(3));
+            UpdateEvText(Ev4Text, _evidenceWin.GetEvidenceState(4), _evidenceWin.IsEvidenceSelectable(4));
+            UpdateEvText(Ev5Text, _evidenceWin.GetEvidenceState(5), _evidenceWin.IsEvidenceSelectable(5));
+            UpdateEvText(Ev6Text, _evidenceWin.GetEvidenceState(6), _evidenceWin.IsEvidenceSelectable(6));
+            UpdateEvText(Ev7Text, _evidenceWin.GetEvidenceState(7), _evidenceWin.IsEvidenceSelectable(7));
 
             RefreshCompactModeVisuals();
         }
 
-        private void UpdateEvText(TextBlock tb, bool? state)
+        private void UpdateEvText(TextBlock tb, bool? state, bool selectable)
         {
+            tb.Opacity = state == null && !selectable ? 0.3 : 1.0;
             if (state == true)
             {
                 tb.Foreground = GetBrush("#FFB455FF");
@@ -742,7 +876,7 @@ namespace PhasOverlay
             }
             else
             {
-                tb.Foreground = GetBrush("#FF55555A");
+                tb.Foreground = GetBrush("#FFAAAAAA");
                 tb.TextDecorations = null;
             }
         }
@@ -750,15 +884,16 @@ namespace PhasOverlay
         private string _overlayGhostSignature = "";
 
         /// <summary>
-        /// Rebuilding tears down and recreates every card, which forces the compositor to push the
-        /// whole layered overlay again. That is a visible hitch over a running game, so an unchanged
-        /// list must not repaint. Link makes this matter: remote changes arrive during play.
+        /// An unchanged list must not repaint: rebuilding the cards makes the compositor push the whole
+        /// layered overlay again, a visible hitch over a running game.
         /// </summary>
         public void UpdatePossibleGhostsUI(IEnumerable<GhostData> ghosts)
         {
             if (OverlayGhostList == null) return;
 
             var materialised = ghosts as IList<GhostData> ?? ghosts.ToList();
+            bool speedFiltered = _recentTaps.Count > 1;
+            _possibleGhostCount = materialised.Count(g => !(speedFiltered && g.SpeedFit == SpeedFit.Out));
             string signature = BuildOverlayGhostSignature(materialised);
             if (signature == _overlayGhostSignature) return;
             _overlayGhostSignature = signature;
@@ -774,7 +909,7 @@ namespace PhasOverlay
 
             foreach (var ghost in ghosts)
             {
-                if (isSpeedActive && !ghost.IsSpeedHighlighted) continue;
+                if (isSpeedActive && ghost.SpeedFit == SpeedFit.Out) continue;
                 shown++;
             }
 
@@ -783,11 +918,11 @@ namespace PhasOverlay
 
             foreach (var ghost in ghosts)
             {
-                if (isSpeedActive && !ghost.IsSpeedHighlighted) continue;
+                if (isSpeedActive && ghost.SpeedFit == SpeedFit.Out) continue;
                 string name = ghost.Name ?? "";
                 string fact = ghost.ShortFact ?? "";
                 builder.Append('|').Append(name.Length).Append(':').Append(name)
-                    .Append(ghost.IsSpeedHighlighted ? '1' : '0')
+                    .Append(isSpeedActive ? (char)('0' + (int)ghost.SpeedFit) : '-')
                     .Append(fact.Length).Append(':').Append(fact);
                 if (!showTags) continue;
                 foreach (var icon in ghost.EvidenceIcons)
@@ -833,7 +968,7 @@ namespace PhasOverlay
             var shown = new List<GhostData>();
             foreach (var g in ghosts)
             {
-                if (isSpeedActive && !g.IsSpeedHighlighted) continue;
+                if (isSpeedActive && g.SpeedFit == SpeedFit.Out) continue;
                 shown.Add(g);
             }
 
@@ -841,11 +976,12 @@ namespace PhasOverlay
 
             foreach (var ghost in shown)
             {
+                bool fits = isSpeedActive && ghost.SpeedFit != SpeedFit.All;
 
                 Border ghostCard = new Border
                 {
                     Background = _ghostCardBrush,
-                    BorderBrush = GetBrush(isSpeedActive && ghost.IsSpeedHighlighted ? "#FFB455FF" : "#FF2A2A2E"),
+                    BorderBrush = GetBrush(fits ? "#FFB455FF" : "#FF2A2A2E"),
                     BorderThickness = new Thickness(1),
                     CornerRadius = new CornerRadius(6),
                     Padding = new Thickness(10, 6, 10, 6),
@@ -858,11 +994,40 @@ namespace PhasOverlay
                 TextBlock ghostName = new TextBlock
                 {
                     Text = ghost.Name,
-                    Foreground = GetBrush(isSpeedActive && ghost.IsSpeedHighlighted ? "White" : "#FFDDDDDD"),
+                    Foreground = fits ? ThemeService.Resource("TextStrongBrush") : GetBrush("#FFDDDDDD"),
                     FontSize = 14,
                     FontWeight = FontWeights.Bold,
                     Margin = new Thickness(0, 0, 0, 2)
                 };
+
+                DockPanel nameRow = new DockPanel { LastChildFill = true };
+                string? speedTag = !isSpeedActive ? null : ghost.SpeedFit switch
+                {
+                    SpeedFit.Los => "LOS",
+                    SpeedFit.MidChase => "MID-CHASE",
+                    _ => null
+                };
+                if (speedTag != null)
+                {
+                    Border tagBorder = new Border
+                    {
+                        Background = GetBrush("#33B455FF"),
+                        CornerRadius = new CornerRadius(3),
+                        Padding = new Thickness(4, 1, 4, 1),
+                        Margin = new Thickness(6, 0, 0, 2),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Child = new TextBlock
+                        {
+                            Text = speedTag,
+                            Foreground = GetBrush("#FFB455FF"),
+                            FontSize = 9,
+                            FontWeight = FontWeights.Bold
+                        }
+                    };
+                    DockPanel.SetDock(tagBorder, Dock.Right);
+                    nameRow.Children.Add(tagBorder);
+                }
+                nameRow.Children.Add(ghostName);
 
                 TextBlock ghostFact = new TextBlock
                 {
@@ -873,7 +1038,7 @@ namespace PhasOverlay
                     TextWrapping = TextWrapping.Wrap
                 };
 
-                innerStack.Children.Add(ghostName);
+                innerStack.Children.Add(nameRow);
                 innerStack.Children.Add(ghostFact);
 
                 if (showTags) innerStack.Children.Add(BuildEvidenceTagRow(ghost));
@@ -897,18 +1062,13 @@ namespace PhasOverlay
             RefreshCompactModeVisuals();
         }
 
-        /// <summary>
-        /// Small evidence tags for an overlay ghost card. Mirrors the Evidence tracker's tags but
-        /// a point smaller to suit the narrower panel; wraps rather than clips if it ever overruns.
-        /// </summary>
         private WrapPanel BuildEvidenceTagRow(GhostData ghost)
         {
             WrapPanel row = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
 
             foreach (var ev in ghost.EvidenceIcons)
             {
-                // Mirrors the tracker card tints. Neutral text stays dimmer here to suit the
-                // narrower panel.
+                // The tracker's tints, with dimmer neutral text.
                 string? bg = ev.State == 1 ? "#33B455FF" : ev.State == 2 ? "#33FF5555" : null;
                 string fg = ev.State == 1 ? "#FFB455FF" : ev.State == 2 ? "#FFFF5555" : "#FFAAAAAA";
 
@@ -924,7 +1084,8 @@ namespace PhasOverlay
                         Text = ev.Label,
                         Foreground = GetBrush(fg),
                         FontSize = 9,
-                        FontWeight = FontWeights.Bold
+                        FontWeight = FontWeights.Bold,
+                        TextDecorations = ev.State == 2 ? TextDecorations.Strikethrough : null
                     }
                 };
                 row.Children.Add(tag);
@@ -963,8 +1124,8 @@ namespace PhasOverlay
             // The welcome flow controls its own modules; evidence panels stay hidden until setup ends.
             if (IsTutorialActive)
             {
-                evidence = false;
-                ghostsList = false;
+                evidence = TutorialShowsEvidence && IsModuleOn(ModuleId.Evidence);
+                ghostsList = TutorialShowsEvidence ? IsModuleOn(ModuleId.Ghosts) : ghostsList && TutorialShowsGhosts;
             }
 
             bool timersActive = smudge || cooldown || hunt || obambo || speed;
@@ -1031,31 +1192,46 @@ namespace PhasOverlay
                 TopCenterBorder.Visibility = Visibility.Visible;
             }
 
-            if (OverlayPosition == 0) // Top Left
+            ResolvePanelClash();
+
+            if (OverlayPosition == 0)
             {
                 TopCenterBorder.HorizontalAlignment = HorizontalAlignment.Left;
-                TopCenterBorder.Margin = new Thickness(15, 10, 0, 0); // 5px top gap
-
-                EvidenceColumnBorder.HorizontalAlignment = HorizontalAlignment.Right;
-                EvidenceColumnBorder.Margin = new Thickness(0, 10, 15, 0); // 5px top gap
+                TopCenterBorder.Margin = new Thickness(15, 10, 0, 0);
             }
-            else if (OverlayPosition == 1) // Top Centre
-            {
-                TopCenterBorder.HorizontalAlignment = HorizontalAlignment.Center;
-                TopCenterBorder.Margin = new Thickness(0, 10, 0, 0); // 5px top gap
-
-                EvidenceColumnBorder.HorizontalAlignment = HorizontalAlignment.Right;
-                EvidenceColumnBorder.Margin = new Thickness(0, 10, 15, 0); // 5px top gap
-            }
-            else if (OverlayPosition == 2) // Top Right
+            else if (OverlayPosition == 2)
             {
                 TopCenterBorder.HorizontalAlignment = HorizontalAlignment.Right;
-                TopCenterBorder.Margin = new Thickness(0, 10, 15, 0); // 5px top gap
+                TopCenterBorder.Margin = new Thickness(0, 10, 15, 0);
+            }
+            else
+            {
+                TopCenterBorder.HorizontalAlignment = HorizontalAlignment.Center;
+                TopCenterBorder.Margin = new Thickness(0, 10, 0, 0);
+            }
 
-                EvidenceColumnBorder.HorizontalAlignment = HorizontalAlignment.Left;
-                EvidenceColumnBorder.Margin = new Thickness(15, 10, 0, 0); // 5px top gap
+            if (EvidencePosition == 1)
+            {
+                EvidenceColumnBorder.HorizontalAlignment = HorizontalAlignment.Center;
+                EvidenceColumnBorder.Margin = new Thickness(0, 10, 0, 0);
+            }
+            else
+            {
+                bool left = EvidencePosition == 0;
+                EvidenceColumnBorder.HorizontalAlignment = left ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                EvidenceColumnBorder.Margin = left ? new Thickness(15, 10, 0, 0) : new Thickness(0, 10, 15, 0);
             }
         }
+
+        /// <summary>The panels never share a spot; a clash puts the evidence opposite the timers, as before it could be moved.</summary>
+        public void ResolvePanelClash()
+        {
+            OverlayPosition = Math.Clamp(OverlayPosition, 0, 2);
+            EvidencePosition = Math.Clamp(EvidencePosition, 0, 2);
+            if (EvidencePosition == OverlayPosition) EvidencePosition = DefaultEvidenceSpot(OverlayPosition);
+        }
+
+        public static int DefaultEvidenceSpot(int timers) => timers == 2 ? 0 : 2;
 
         private void SetModuleDisplay(FrameworkElement element, bool shouldBeVisible, bool instant, bool noDelay)
         {
@@ -1064,9 +1240,9 @@ namespace PhasOverlay
 
             element.Tag = shouldBeVisible;
 
-            TransformGroup renderTransform = element.RenderTransform as TransformGroup;
-            ScaleTransform renderScale = null;
-            TranslateTransform renderTranslate = null;
+            TransformGroup? renderTransform = element.RenderTransform as TransformGroup;
+            ScaleTransform? renderScale = null;
+            TranslateTransform? renderTranslate = null;
 
             if (renderTransform != null)
             {
@@ -1087,7 +1263,7 @@ namespace PhasOverlay
                 if (instant)
                 {
                     element.BeginAnimation(OpacityProperty, null);
-                    if (canAnimate)
+                    if (canAnimate && renderScale != null && renderTranslate != null)
                     {
                         renderScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
                         renderScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
@@ -1103,7 +1279,7 @@ namespace PhasOverlay
                 {
                     IEasingFunction ease = EaseOutQuart;
 
-                    if (canAnimate)
+                    if (canAnimate && renderScale != null && renderTranslate != null)
                     {
                         renderTranslate.Y = outY;
                         renderTranslate.X = outX;
@@ -1132,7 +1308,7 @@ namespace PhasOverlay
                 if (instant)
                 {
                     element.BeginAnimation(OpacityProperty, null);
-                    if (canAnimate)
+                    if (canAnimate && renderScale != null && renderTranslate != null)
                     {
                         renderScale.BeginAnimation(ScaleTransform.ScaleXProperty, null);
                         renderScale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
@@ -1150,7 +1326,7 @@ namespace PhasOverlay
                     IEasingFunction easeIn = EaseInQuart;
                     double initialDelay = noDelay ? 0 : 0.75;
 
-                    if (canAnimate)
+                    if (canAnimate && renderScale != null && renderTranslate != null)
                     {
                         DoubleAnimation fadeOut = new DoubleAnimation(0, TimeSpan.FromMilliseconds(200)) { EasingFunction = easeIn, BeginTime = TimeSpan.FromSeconds(initialDelay) };
                         DoubleAnimation renderScaleOut = new DoubleAnimation(0.8, TimeSpan.FromMilliseconds(200)) { EasingFunction = easeIn, BeginTime = TimeSpan.FromSeconds(initialDelay) };
@@ -1221,7 +1397,7 @@ namespace PhasOverlay
         {
             if (_evidenceWin != null)
             {
-                string notificationText = _evidenceWin.CycleEvidence(index);
+                string? notificationText = _evidenceWin.CycleEvidence(index);
                 if (notificationText != null)
                 {
                     if ((DateTime.Now - _lastEvSoundTime).TotalMilliseconds > 100)
@@ -1330,7 +1506,7 @@ namespace PhasOverlay
                             DifficultyIndex = DiffCustom;
 
                         BgOpacity = ReadDouble(dict, "Opacity", DefaultBgOpacity);
-                        double scale = ReadDouble(dict, "Scale", 1.0);
+                        double scale = Math.Clamp(ReadDouble(dict, "Scale", 1.0), 0.5, 1.5);
                         OverlayScale.ScaleX = scale;
                         OverlayScale.ScaleY = scale;
 
@@ -1342,10 +1518,13 @@ namespace PhasOverlay
                         else SpeedMultiplierSetting = 1.0;
 
                         OverlayPosition = ReadInt(dict, "Position", OverlayPosition);
+                        EvidencePosition = ReadInt(dict, "EvidenceSpot", DefaultEvidenceSpot(OverlayPosition));
                         DisplayIndex = ReadInt(dict, "Display", DisplayIndex);
+                        EvidenceDisplay = ReadInt(dict, "EvidenceDisplay", -1);
+                        MapDisplay = ReadInt(dict, "MapDisplay", -1);
 
                         LoadModuleModes(dict);
-                        MasterVolume = ReadDouble(dict, "Volume", MasterVolume);
+                        MasterVolume = Math.Clamp(ReadDouble(dict, "Volume", MasterVolume), 0.0, 1.0);
                         EvidenceLimit = ReadInt(dict, "EvidenceLimit", EvidenceLimit);
                         KeySmudge = ReadInt(dict, "KeySmudge", KeySmudge);
                         KeyCooldown = ReadInt(dict, "KeyCooldown", KeyCooldown);
@@ -1385,11 +1564,13 @@ namespace PhasOverlay
                             if (weekly != null) ApplyWeekly(weekly);
                             else { DifficultyIndex = 4; RecomputeHuntDuration(); }
                         }
+                        ApplyPresetEvidence();
+                        Customs.Start(DifficultyIndex == DiffCustom, CurrentCustomValues);
                     }
                     else
                     {
                         string[] settings = rawText.Split('|');
-                        if (settings.Length >= 22) OverlayPosition = int.Parse(settings[21]);
+                        if (settings.Length >= 22) OverlayPosition = int.Parse(settings[21], System.Globalization.CultureInfo.InvariantCulture);
                     }
                 }
                 catch { }
@@ -1398,23 +1579,22 @@ namespace PhasOverlay
             if (isFirstRun)
             {
                 IsTutorialActive = true;
-                WelcomeWindow welcome = new WelcomeWindow(this);
+                WelcomeWindow welcome = new WelcomeWindow(this, FullTutorialLessons(), firstRun: true);
                 welcome.Closed += (s, e) => {
                     IsTutorialActive = false;
                     ((App)Application.Current).ShowTrayIntroduction();
-                    OpenSettings(true);
                 };
-                welcome.Show();
+                welcome.Begin();
             }
 
             RefreshCompactModeVisuals(true);
         }
 
-        private void OpenSettings(bool isFirstRun)
+        private void OpenSettings()
         {
             if (_settingsWin == null)
             {
-                _settingsWin = new SettingsWindow(this, isFirstRun);
+                _settingsWin = new SettingsWindow(this);
                 _settingsWin.Closed += (s, e) => _settingsWin = null;
                 _settingsWin.Show();
             }
@@ -1426,7 +1606,7 @@ namespace PhasOverlay
 
             if (_settingsWin == null)
             {
-                OpenSettings(false);
+                OpenSettings();
                 return;
             }
 
@@ -1451,7 +1631,7 @@ namespace PhasOverlay
             UpdateWindowPosition();
         }
 
-        internal void ExitFromTray()
+        internal void ExitApplication()
         {
             _settingsWin?.SaveBeforeAppExit();
             Application.Current.Shutdown();
@@ -1461,6 +1641,7 @@ namespace PhasOverlay
         {
             bool shiftDown = (GetAsyncKeyState(0x10) & 0x8000) != 0; // VK_SHIFT
             RefreshContestedKeys();
+            TickDiagnostics();
 
             bool k1 = KeyHeld(KeySmudge, shiftDown);
             bool k2 = KeyHeld(KeyCooldown, shiftDown);
@@ -1496,7 +1677,7 @@ namespace PhasOverlay
 
             if (!IsTutorialActive && home && !_homeLast && isAppFocused)
             {
-                if (_settingsWin == null) OpenSettings(false);
+                if (_settingsWin == null) OpenSettings();
                 else _settingsWin.Close();
             }
 
@@ -1570,10 +1751,10 @@ namespace PhasOverlay
 
         public bool IsEvidenceWindowOpen => _evidenceWin != null && _evidenceWin.Visibility == Visibility.Visible;
 
-        public void StartEvidenceTutorial(Action<bool> finished)
+        public void StartEvidenceTutorial(IReadOnlyList<string> lessonIds, Action<bool> finished)
         {
             if (_evidenceWin == null) _evidenceWin = new EvidenceWindow(this);
-            _evidenceWin.StartTutorial(finished);
+            _evidenceWin.StartTutorial(lessonIds, finished);
         }
 
         public void ToggleEvidenceWindow()
@@ -1635,7 +1816,7 @@ namespace PhasOverlay
 
                 _kLeftLast = left; _kRightLast = right; _kUpLast = up; _kDownLast = down;
 
-                if (GetCursorPos(out NativePoint mapCursor)) _mapOverlay.UpdateHover(mapCursor.X, mapCursor.Y);
+                if (GetCursorPos(out NativePoint mapCursor)) _mapOverlay.UpdateHover(mapCursor.X, mapCursor.Y, CursorVisible());
             }
 
             if (!holdDown && _kMapHoldLast)
@@ -1662,6 +1843,7 @@ namespace PhasOverlay
 
         public void StartMapTutorial(Action<bool> finished)
         {
+            if (!_mapDemo) _mapDemoSelection = MapSelection.Saved;
             _mapDemo = true;
             var win = EnsureMapWindow();
             win.StartTutorial(finished);
@@ -1669,7 +1851,7 @@ namespace PhasOverlay
             win.Activate();
         }
 
-        /// <summary>Puts away everything onboarding's maps lesson left behind, the map it picked included.</summary>
+        /// <summary>Puts away everything the maps lesson left behind and gives back the map selected before it.</summary>
         public void EndMapDemo()
         {
             if (!_mapDemo) return;
@@ -1677,7 +1859,8 @@ namespace PhasOverlay
 
             _mapOverlay?.HideOverlay();
             _mapWin?.Close();
-            MapSelection.Clear();
+            if (_mapDemoSelection.Map.Length == 0) MapSelection.Clear();
+            else MapSelection.Save(_mapDemoSelection.Map, _mapDemoSelection.Version, "");
         }
 
         public void ToggleMapWindow()
@@ -1727,7 +1910,7 @@ namespace PhasOverlay
             IsBloodMoonActive = false;
             IsCursedHunt = false;
 
-            SpeedText.Foreground = System.Windows.Media.Brushes.White;
+            SpeedText.SetResourceReference(TextBlock.ForegroundProperty, "TextStrongBrush");
             BloodMoonIcon.Fill = GetBrush("#FF2A2A2E");
             CursedIcon.Fill = GetBrush("#FF2A2A2E");
 
@@ -1760,7 +1943,7 @@ namespace PhasOverlay
             else
             {
                 SpeedLabel.Foreground = _recentTaps.Count > 0 ? GetBrush("#FFB455FF") : GetBrush("#FFDDDDDD");
-                SpeedText.Foreground = System.Windows.Media.Brushes.White;
+                SpeedText.SetResourceReference(TextBlock.ForegroundProperty, "TextStrongBrush");
                 BloodMoonIcon.Fill = GetBrush("#FF2A2A2E");
             }
 
@@ -1796,16 +1979,30 @@ namespace PhasOverlay
             }
         }
 
+        // The slowest step that still counts as one walk: Deogen's 0.4 m/s at the current multiplier, plus room
+        // for a slow tapper. A flat 2.5 s dropped every such sample at a 50% Speed Multiplier.
+        private const double SlowestGhostSpeed = 0.4;
+        private const double SlowTapAllowance = 0.6;
+        private const double MinTapGapSeconds = 2.5;
+
+        private double TapGapSeconds()
+        {
+            double multiplier = SpeedMultiplierSetting + (IsBloodMoonActive ? 0.15 : 0.0);
+            double slowestInterval = 1.0 / (SlowestGhostSpeed * multiplier) - 0.075;
+            return Math.Max(MinTapGapSeconds, slowestInterval + SlowTapAllowance);
+        }
+
         public void RecordSpeedTap()
         {
             DateTime now = DateTime.Now;
 
-            if (_recentTaps.Count > 0 && (now - _recentTaps[_recentTaps.Count - 1]).TotalSeconds > 2.5)
+            if (_recentTaps.Count > 0 && (now - _recentTaps[_recentTaps.Count - 1]).TotalSeconds > TapGapSeconds())
             {
                 _recentTaps.Clear();
             }
 
             _recentTaps.Add(now);
+            _evidenceWin?.RecordSpeedTap(now, SpeedMultiplierSetting, IsBloodMoonActive);
 
             if (!IsBloodMoonActive) SpeedLabel.Foreground = GetBrush("#FFB455FF");
 
@@ -1821,8 +2018,6 @@ namespace PhasOverlay
                 double trueSpeed = rawSpeed / effectiveSpeedSetting;
 
                 SpeedText.Text = trueSpeed.ToString("0.00");
-
-                _evidenceWin?.SetHighlightedSpeed(trueSpeed);
             }
             else
             {
@@ -2097,6 +2292,8 @@ namespace PhasOverlay
 
         protected override void OnClosed(EventArgs e)
         {
+            StopDiagnostics();
+            StopDiscordStatus();
             base.OnClosed(e);
             Application.Current.Shutdown();
         }

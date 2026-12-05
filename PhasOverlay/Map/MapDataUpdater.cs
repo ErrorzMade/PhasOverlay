@@ -59,7 +59,7 @@ namespace PhasOverlay
         public static async Task CheckAsync()
         {
             try { await RunAsync().ConfigureAwait(false); }
-            catch { }
+            catch (Exception ex) { AppLog.Warn("Map data update failed", ex); }
         }
 
         private static async Task RunAsync()

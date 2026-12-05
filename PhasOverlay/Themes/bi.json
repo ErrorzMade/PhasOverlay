@@ -1,0 +1,21 @@
+{
+  "name": "Bi",
+  "group": "pride",
+  "colors": {
+    "accent": "#E8559E",
+    "stripe": ["#D60270", "#D60270", "#9B4F96", "#004FED", "#004FED"],
+    "background": "#110D16",
+    "panel": "#1C1722",
+    "border": "#322A3D",
+    "text": "#F1EAF5",
+    "textDim": "#B0A6BD"
+  },
+  "gradients": {
+    "windowBackground": ["#F222061A", "#F2110C16", "#F206122A"],
+    "panelBackground": ["#FF26071D", "#FF0F0B14", "#FF07142E"],
+    "accentFill": ["#FFE8559E", "#FFB06AB0", "#FF4F7DFF"],
+    "outline": ["#FFD60270", "#FF9B4F96", "#FF004FED"],
+    "divider": ["#00D60270", "#999B4F96", "#00004FED"],
+    "headline": ["#FFE8559E", "#FF7C9BFF"]
+  }
+}

@@ -28,10 +28,11 @@ namespace PhasOverlay
 
         private const int TutorialPickMap = 0, TutorialPossession = 1, TutorialDone = 2;
         private int _tutorialStep = -1;
-        private int _tutorialRun;
         private Action<bool>? _tutorialFinished;
         private bool _closed;
         private bool _dragging;
+        private System.Windows.Threading.DispatcherTimer? _hoverTimer;
+        private FrameworkElement? _hoverMarker;
         private Point _dragStart;
         private double _panStartX, _panStartY;
 
@@ -46,17 +47,25 @@ namespace PhasOverlay
             ShowUpdateTag();
 
             MapDataUpdater.UpdateReady += OnMapUpdateReady;
+            PossessionIcons.StyleChanged += OnIconStyleChanged;
             this.Closed += (s, e) =>
             {
                 MapDataUpdater.UpdateReady -= OnMapUpdateReady;
+                PossessionIcons.StyleChanged -= OnIconStyleChanged;
                 _closed = true;
                 EndTutorial(false);
             };
 
-            this.Loaded += (s, e) => DisplayService.CenterOn(this, _main.DisplayIndex);
+            WindowFit.Attach(this, () => _main.MapDisplayIndex);
         }
 
         private void OnMapUpdateReady() => Dispatcher.BeginInvoke(ShowUpdateTag);
+
+        private void OnIconStyleChanged()
+        {
+            BuildPossessionKey();
+            if (_floor != null && _planWidth > 0) BuildMarkers(_floor);
+        }
 
         private void ShowUpdateTag()
             => PickerUpdateTag.Visibility = MapDataUpdater.UpdatePending ? Visibility.Visible : Visibility.Collapsed;
@@ -294,7 +303,8 @@ namespace PhasOverlay
                     Tag = icon
                 };
                 AutomationProperties.SetName(b, m.Item);
-                b.Click += Marker_Click;
+                b.MouseEnter += Marker_MouseEnter;
+                b.MouseLeave += Marker_MouseLeave;
                 MarkerLayer.Children.Add(b);
             }
 
@@ -304,6 +314,7 @@ namespace PhasOverlay
         // Markers sit outside the zoom transform to keep a constant size, so they are placed by hand.
         private void PositionMarkers()
         {
+            HideShot();
             if (_floor == null || _planWidth <= 0) return;
 
             double scale = PlanScale.ScaleX;
@@ -366,7 +377,6 @@ namespace PhasOverlay
             if (_fitScale <= 0) return;
 
             double relative = PlanScale.ScaleX / _fitScale;
-            ZoomText.Text = $"{Math.Round(relative * 100)}%";
             ZoomOutButton.IsEnabled = relative > 1.0005;
             ZoomInButton.IsEnabled = relative < MaxZoomOverFit - 0.0005;
         }
@@ -420,9 +430,33 @@ namespace PhasOverlay
             SetZoom(PlanScale.ScaleX * factor, centre);
         }
 
-        private void Marker_Click(object sender, RoutedEventArgs e)
+        // A short wait so sweeping the cursor across the plan does not flash every photo it passes.
+        private void Marker_MouseEnter(object sender, MouseEventArgs e)
         {
-            if (((FrameworkElement)sender).DataContext is not MarkerDto m) return;
+            if (_dragging) return;
+            _hoverMarker = (FrameworkElement)sender;
+            _hoverTimer ??= new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(150) };
+            _hoverTimer.Tick -= HoverTimer_Tick;
+            _hoverTimer.Tick += HoverTimer_Tick;
+            _hoverTimer.Stop();
+            _hoverTimer.Start();
+        }
+
+        private void Marker_MouseLeave(object sender, MouseEventArgs e)
+        {
+            if (!ReferenceEquals(sender, _hoverMarker)) return;
+            HideShot();
+        }
+
+        private void HoverTimer_Tick(object? sender, EventArgs e)
+        {
+            _hoverTimer?.Stop();
+            if (_hoverMarker is { IsMouseOver: true } marker) ShowShot(marker);
+        }
+
+        private void ShowShot(FrameworkElement marker)
+        {
+            if (marker.DataContext is not MarkerDto m) return;
             if (_tutorialStep == TutorialPossession) CompleteTutorial();
             if (string.IsNullOrWhiteSpace(m.Image)) return;
 
@@ -434,12 +468,26 @@ namespace PhasOverlay
             ShotRoom.Text = m.Room;
             ShotRoom.Visibility = string.IsNullOrWhiteSpace(m.Room) ? Visibility.Collapsed : Visibility.Visible;
             ShotPopover.Visibility = Visibility.Visible;
-        }
+            ShotPopover.Margin = new Thickness(0);
+            ShotPopover.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
 
-        private void ShotPopover_Click(object sender, MouseButtonEventArgs e) => HideShot();
+            const double gap = 14, edge = 8;
+            double w = ShotPopover.DesiredSize.Width, h = ShotPopover.DesiredSize.Height;
+            double vw = PlanViewport.ActualWidth, vh = PlanViewport.ActualHeight;
+            var centre = marker.TranslatePoint(new Point(marker.ActualWidth / 2, marker.ActualHeight / 2), PlanViewport);
+            double half = marker.ActualWidth / 2;
+
+            double x = centre.X > vw / 2 ? centre.X - half - gap - w : centre.X + half + gap;
+            double y = centre.Y - h / 2;
+            x = Math.Max(edge, Math.Min(x, vw - w - edge));
+            y = Math.Max(edge, Math.Min(y, vh - h - edge));
+            ShotPopover.Margin = new Thickness(x, y, 0, 0);
+        }
 
         private void HideShot()
         {
+            _hoverTimer?.Stop();
+            _hoverMarker = null;
             ShotPopover.Visibility = Visibility.Collapsed;
             ShotImage.Source = null;
         }
@@ -477,7 +525,6 @@ namespace PhasOverlay
             if (_tutorialStep >= 0) return;
 
             _tutorialFinished = finished;
-            _tutorialRun++;
             ResetToPicker();
 
             CloseButton.IsEnabled = false;
@@ -492,35 +539,32 @@ namespace PhasOverlay
         {
             _tutorialStep = step;
             TutorialCoach.Visibility = Visibility.Visible;
+            BtnTutorialSkip.Content = "Skip";
+            BtnTutorialSkip.SetResourceReference(ForegroundProperty, "B_FF888888");
 
             switch (step)
             {
                 case TutorialPickMap:
                     TutorialStepText.Text = "1 OF 2";
-                    TutorialTitle.Text = "Pick A Map";
-                    TutorialBody.Text = "Choose the map you are investigating to open its floor plan.";
+                    TutorialTitle.Text = "Maps";
+                    TutorialBody.Text = "Choose the map you are investigating.";
                     break;
                 case TutorialPossession:
                     TutorialStepText.Text = "2 OF 2";
-                    TutorialTitle.Text = "Find A Cursed Object";
-                    TutorialBody.Text = "Each icon marks where a cursed possession spawns. Click one to see its photo.";
+                    TutorialTitle.Text = "Cursed Objects";
+                    TutorialBody.Text = "Each icon marks where a cursed possession spawns. Hover over one to see its photo.";
                     break;
                 case TutorialDone:
                     TutorialStepText.Text = "DONE";
                     TutorialTitle.Text = "Maps Basics Complete";
-                    TutorialBody.Text = "The map you picked stays selected, ready to bring up in game.";
+                    TutorialBody.Text = "Pick the map you are on each match, ready to bring up in game.";
+                    BtnTutorialSkip.Content = "Continue";
+                    BtnTutorialSkip.SetResourceReference(ForegroundProperty, "B_FFB455FF");
                     break;
             }
         }
 
-        private async void CompleteTutorial()
-        {
-            int run = _tutorialRun;
-            ShowTutorialStep(TutorialDone);
-
-            await Task.Delay(TimeSpan.FromSeconds(2));
-            if (_tutorialStep == TutorialDone && _tutorialRun == run) EndTutorial(true);
-        }
+        private void CompleteTutorial() => ShowTutorialStep(TutorialDone);
 
         private void EndTutorial(bool completed)
         {
@@ -529,7 +573,6 @@ namespace PhasOverlay
             var finished = _tutorialFinished;
             _tutorialFinished = null;
             _tutorialStep = -1;
-            _tutorialRun++;
 
             TutorialCoach.Visibility = Visibility.Collapsed;
             CloseButton.ClearValue(IsEnabledProperty);
@@ -541,6 +584,8 @@ namespace PhasOverlay
             if (!_closed) Hide();
             finished?.Invoke(completed);
         }
+
+        private void TutorialSkip_Click(object sender, RoutedEventArgs e) => EndTutorial(true);
 
         private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {

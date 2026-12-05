@@ -11,50 +11,29 @@
         PreviewKeyDown="Window_PreviewKeyDown">
 
     <Window.Resources>
-        <Style x:Key="CloseButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#FFAAAAAA"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bg" Background="Transparent" CornerRadius="4">
-                            <TextBlock Text="✕" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="#FFE81123"/>
-                                <Setter Property="Foreground" Value="White"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style x:Key="SettingLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FFAAAAAA"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FFAAAAAA}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
         </Style>
 
         <Style x:Key="ModeRowName" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FFDDDDDD"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FFDDDDDD}"/>
             <Setter Property="FontSize" Value="12.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
         <Style x:Key="ModeGroupLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FF6E6E76"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FF6E6E76}"/>
             <Setter Property="FontSize" Value="10"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
         <Style x:Key="ModeTrack" TargetType="Border">
-            <Setter Property="Background" Value="#FF1C1C1F"/>
+            <Setter Property="Background" Value="{DynamicResource B_FF1C1C1F}"/>
             <Setter Property="CornerRadius" Value="13"/>
             <Setter Property="Padding" Value="3"/>
             <Setter Property="HorizontalAlignment" Value="Right"/>
@@ -62,7 +41,7 @@
         </Style>
 
         <Style x:Key="ModeSeg" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="#FF8A8A92"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FF8A8A92}"/>
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -75,11 +54,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="seg" Property="Background" Value="#FF2D2D30"/>
+                                <Setter TargetName="seg" Property="Background" Value="{DynamicResource B_FF2D2D30}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="seg" Property="Background" Value="#FFB455FF"/>
-                                <Setter Property="Foreground" Value="#FF151515"/>
+                                <Setter TargetName="seg" Property="Background" Value="{DynamicResource G_accentFill_FFB455FF}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource B_FF151515}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -88,8 +67,8 @@
         </Style>
 
         <Style x:Key="TabPillStyle" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="#FFAAAAAA"/>
-            <Setter Property="Background" Value="#FF1C1C1F"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FFAAAAAA}"/>
+            <Setter Property="Background" Value="{DynamicResource B_FF1C1C1F}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Height" Value="30"/>
@@ -104,11 +83,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#FF2D2D30"/>
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource B_FF2D2D30}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#FFB455FF"/>
-                                <Setter Property="Foreground" Value="White"/>
+                                <Setter TargetName="border" Property="Background" Value="{DynamicResource G_accentFill_FFB455FF}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource OnAccentFillBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -118,7 +97,7 @@
 
         <Style x:Key="HotkeyButton" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#CCCCCC"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FFCCCCCC}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="HorizontalContentAlignment" Value="Left"/>
             <Setter Property="Padding" Value="8,3"/>
@@ -132,8 +111,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#FF2D2D30"/>
-                                <Setter Property="Foreground" Value="White"/>
+                                <Setter Property="Background" Value="{DynamicResource B_FF2D2D30}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -143,24 +122,219 @@
 
         <Style x:Key="ModernButton" TargetType="Button">
             <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
-            <Setter Property="Background" Value="#FF2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{DynamicResource B_FF2D2D30}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="#FF3F3F46" BorderThickness="1">
+                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="{DynamicResource B_FF3F3F46}" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Background" Value="#FF3E3E42"/>
-                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#FFB455FF"/>
+                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource B_FF3E3E42}"/>
+                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource G_outline_FFB455FF}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Background" Value="#FF151515"/>
+                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource B_FF151515}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="DarkScrollThumb" TargetType="Thumb">
+            <Setter Property="Background" Value="{DynamicResource B_FF3F3F46}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="2" Margin="1,0"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Width" Value="5"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="{TemplateBinding Background}">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource DarkScrollThumb}"/>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="RowSwitch" TargetType="CheckBox">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="Row" Background="{DynamicResource B_FF2D2D30}" CornerRadius="6" BorderBrush="{DynamicResource B_FF3F3F46}" BorderThickness="1" Padding="12,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                                <Grid Grid.Column="1" Width="36" Height="20" VerticalAlignment="Center">
+                                    <Border x:Name="Track" CornerRadius="10" Background="{DynamicResource B_FF1C1C1F}"/>
+                                    <Ellipse x:Name="Thumb" Width="14" Height="14" Fill="{DynamicResource B_FFAAAAAA}" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource B_FF3E3E42}"/>
+                                <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource G_outline_FFB455FF}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Track" Property="Background" Value="{DynamicResource G_accentFill_FFB455FF}"/>
+                                <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource B_FF151515}"/>
+                                <Setter TargetName="Thumb" Property="Margin" Value="19,0,0,0"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CardEditButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Width" Value="22"/>
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FFDDDDDD}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{DynamicResource B_D8000000}" CornerRadius="5">
+                            <ContentPresenter TextElement.FontFamily="Segoe MDL2 Assets" TextElement.FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource B_FF3E3E42}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="GroupToggle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FF8A8A92}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="Transparent">
+                            <ContentPresenter VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ThemeCard" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="card" Background="{DynamicResource B_FF151517}" BorderBrush="{DynamicResource B_FF2A2A2E}" BorderThickness="2" CornerRadius="8" Padding="6">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource B_FF4A4A52}"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="card" Property="BorderBrush" Value="{DynamicResource B_FF6E6E76}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="card" Property="BorderBrush" Value="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="NavItem" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FFAAAAAA}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Grid Height="36">
+                            <Border x:Name="bg" Background="Transparent" CornerRadius="6"/>
+                            <Border x:Name="bar" Width="3" Margin="0,9" CornerRadius="1.5" HorizontalAlignment="Left" Background="{DynamicResource G_accentFill_FFB455FF}" Visibility="Collapsed"/>
+                            <ContentPresenter Margin="14,0" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource B_FF1C1C1F}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource B_FFDDDDDD}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource B_33B455FF}"/>
+                                <Setter TargetName="bar" Property="Visibility" Value="Visible"/>
+                                <Setter Property="Foreground" Value="{DynamicResource B_FFB455FF}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ExitNavButton" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FFFF5555}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bg" Background="{DynamicResource B_33FF5555}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource B_55FF5555}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource B_22FF5555}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -169,199 +343,150 @@
         </Style>
     </Window.Resources>
 
-    <Border Background="#F2111112" BorderBrush="#FF252528" BorderThickness="1" CornerRadius="8" Margin="12" Effect="{StaticResource PanelShadow}">
+
+    <Border Background="{DynamicResource G_windowBackground_F2111112}" BorderBrush="{DynamicResource G_outline_FF252528}" BorderThickness="1" CornerRadius="8" Margin="12" Effect="{StaticResource PanelShadow}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
-                <RowDefinition Height="*"/>
-                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="500"/>
             </Grid.RowDefinitions>
 
-            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" BorderBrush="#FF252528" BorderThickness="0,0,0,1" Padding="30,25,30,20">
+            <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown" BorderBrush="{DynamicResource G_divider_FF252528}" BorderThickness="0,0,0,1" Padding="30,25,30,20">
                 <Grid>
                     <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center">
-                        <TextBlock Text="PhasOverlay Settings" Foreground="White" FontSize="24" FontWeight="Bold"/>
-                        <Border Height="3" Width="94" Margin="0,8,0,0" CornerRadius="1.5" HorizontalAlignment="Left" Background="{StaticResource AccentUnderline}"/>
+                        <TextBlock Text="PhasOverlay Settings" Foreground="{DynamicResource TextStrongBrush}" FontSize="24" FontWeight="Bold"/>
+                        <Border Height="3" Width="94" Margin="0,8,0,0" CornerRadius="1.5" HorizontalAlignment="Left" Background="{DynamicResource AccentUnderline}"/>
                     </StackPanel>
                     <Button Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource CloseButtonStyle}" Click="CloseButton_Click"/>
                 </Grid>
             </Border>
 
-            <Grid Grid.Row="1" Margin="30,25,30,15">
+            <Grid Grid.Row="1">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="35"/>
+                    <ColumnDefinition Width="180"/>
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
 
-                <StackPanel Grid.Column="0">
-                    <Grid Margin="0,0,0,20">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" x:Name="ColDifficulty"/>
-                            <ColumnDefinition Width="0" x:Name="ColCustomGap"/>
-                            <ColumnDefinition Width="0" x:Name="ColCustomDur"/>
-                        </Grid.ColumnDefinitions>
+                <Border BorderBrush="{DynamicResource B_FF252528}" BorderThickness="0,0,1,0" Padding="12,20">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Bottom" Content="Exit Overlay" Style="{StaticResource ExitNavButton}" Click="CloseOverlay_Click"/>
+                        <StackPanel>
+                            <RadioButton x:Name="NavGeneral" Content="General" Style="{StaticResource NavItem}" GroupName="SettingsPages" IsChecked="True" Checked="Nav_Checked"/>
+                            <RadioButton x:Name="NavThemes" Content="Themes" Style="{StaticResource NavItem}" GroupName="SettingsPages" Checked="Nav_Checked"/>
+                            <RadioButton x:Name="NavOverlay" Content="Overlay" Style="{StaticResource NavItem}" GroupName="SettingsPages" Checked="Nav_Checked"/>
+                            <RadioButton x:Name="NavModules" Content="Modules" Style="{StaticResource NavItem}" GroupName="SettingsPages" Checked="Nav_Checked"/>
+                            <RadioButton x:Name="NavHotkeys" Content="Hotkeys" Style="{StaticResource NavItem}" GroupName="SettingsPages" Checked="Nav_Checked"/>
+                            <RadioButton x:Name="NavTutorials" Content="Tutorials" Style="{StaticResource NavItem}" GroupName="SettingsPages" Checked="Nav_Checked"/>
+                            <RadioButton x:Name="NavUpdates" Content="Updates" Style="{StaticResource NavItem}" GroupName="SettingsPages" Checked="Nav_Checked"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
 
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="DIFFICULTY" Style="{StaticResource SettingLabel}"/>
-                            <ComboBox x:Name="CmbDifficulty" Focusable="False" FontSize="14" Padding="8,6" SelectionChanged="Difficulty_SelectionChanged">
-                                <ComboBoxItem Content="Amateur"/>
-                                <ComboBoxItem Content="Intermediate"/>
-                                <ComboBoxItem Content="Professional"/>
-                                <ComboBoxItem Content="Nightmare"/>
-                                <ComboBoxItem Content="Insanity"/>
-                                <ComboBoxItem x:Name="ItemWeekly" Content="Weekly" Visibility="Collapsed"/>
-                                <ComboBoxItem Content="Custom"/>
-                            </ComboBox>
-                            <!-- Shows the hunt-length tier a preset resolves to (Custom uses the combo instead). -->
-                            <TextBlock x:Name="HuntTierLabel" Foreground="#FF888888" FontSize="11" FontWeight="SemiBold" Margin="2,6,0,0"/>
+                <Grid Grid.Column="1" Margin="30,22,30,20">
+
+                    <StackPanel x:Name="PageGeneral">
+                        <Grid>
+                            <TextBlock Text="VOLUME" Style="{StaticResource SettingLabel}"/>
+                            <TextBlock x:Name="VolumeValueLabel" Style="{StaticResource SettingLabel}" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,20">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Slider x:Name="VolumeSlider" Minimum="0" Maximum="1" Value="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="VolumeSlider_ValueChanged" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                            <Button Grid.Column="1" Content="TEST" Style="{StaticResource ModernButton}" Width="50" Height="24" FontSize="11" Click="TestAudio_Click"/>
+                        </Grid>
+
+                        <TextBlock Text="DISCORD RICH PRESENCE" Style="{StaticResource SettingLabel}"/>
+                        <CheckBox x:Name="ChkDiscord" Style="{StaticResource RowSwitch}" Content="Show in Discord" Height="35" Margin="0,0,0,20" Click="Discord_Click"/>
+
+                        <TextBlock Text="MAP ICONS" Style="{StaticResource SettingLabel}"/>
+                        <Border Style="{StaticResource ModeTrack}" HorizontalAlignment="Stretch" Height="35" CornerRadius="17.5">
+                            <UniformGrid Columns="2">
+                                <RadioButton x:Name="RbIconsSolid" GroupName="MapIcons" Style="{StaticResource ModeSeg}" Checked="MapIcons_Checked">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Grid Width="18" Height="18" Margin="0,0,7,0"><Image x:Name="ImgIconsSolid"/></Grid>
+                                        <TextBlock Text="Solid" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="RbIconsTinted" GroupName="MapIcons" Style="{StaticResource ModeSeg}" Checked="MapIcons_Checked">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Grid Width="18" Height="18" Margin="0,0,7,0"><Image x:Name="ImgIconsTinted"/></Grid>
+                                        <TextBlock Text="Tinted" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </RadioButton>
+                            </UniformGrid>
+                        </Border>
+                    </StackPanel>
+
+                    <ScrollViewer x:Name="PageThemes" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" Margin="0,0,-24,0" Padding="0,0,24,0" ScrollChanged="PageThemes_ScrollChanged">
+                        <StackPanel x:Name="ThemeGroupsPanel"/>
+                    </ScrollViewer>
+
+                    <StackPanel x:Name="PageOverlay" Visibility="Collapsed">
+                        <TextBlock Text="OVERLAY POSITION" Style="{StaticResource SettingLabel}"/>
+                        <Border Background="{DynamicResource B_FF1C1C1F}" BorderBrush="{DynamicResource B_FF2A2A2E}" BorderThickness="1"
+                                CornerRadius="6" Padding="8" Margin="0,0,0,20">
+                            <Canvas x:Name="PosStrip" Height="36" ClipToBounds="False" SizeChanged="PosStrip_SizeChanged"/>
+                        </Border>
+
+                        <StackPanel x:Name="DisplayRows">
+                            <TextBlock Text="OVERLAY DISPLAY" Style="{StaticResource SettingLabel}"/>
+                            <ComboBox x:Name="CmbDisplay" FontSize="14" Padding="8,6" Margin="0,0,0,20" SelectionChanged="Display_Changed"/>
+                            <TextBlock Text="EVIDENCE WINDOW DISPLAY" Style="{StaticResource SettingLabel}"/>
+                            <ComboBox x:Name="CmbEvidenceDisplay" FontSize="14" Padding="8,6" Margin="0,0,0,20" SelectionChanged="WindowDisplay_Changed"/>
+                            <TextBlock Text="MAPS WINDOW DISPLAY" Style="{StaticResource SettingLabel}"/>
+                            <ComboBox x:Name="CmbMapDisplay" FontSize="14" Padding="8,6" Margin="0,0,0,20" SelectionChanged="WindowDisplay_Changed"/>
                         </StackPanel>
 
-                        <StackPanel x:Name="PanelCustomDuration" Grid.Column="2" Visibility="Collapsed">
-                            <TextBlock Text="HUNT DURATION" Style="{StaticResource SettingLabel}"/>
-                            <ComboBox x:Name="CmbCustomDuration" Focusable="False" FontSize="14" Padding="8,6" SelectionChanged="SilentUpdate_Trigger">
-                                <ComboBoxItem Content="Low"/>
-                                <ComboBoxItem Content="Medium"/>
-                                <ComboBoxItem Content="High"/>
-                            </ComboBox>
-                        </StackPanel>
-                    </Grid>
+                        <Grid>
+                            <TextBlock Text="OVERLAY SIZE" Style="{StaticResource SettingLabel}"/>
+                            <TextBlock x:Name="ScaleValueLabel" Style="{StaticResource SettingLabel}" HorizontalAlignment="Right"/>
+                        </Grid>
+                        <Grid Margin="0,0,0,20">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Small" Foreground="{DynamicResource B_FF888888}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Slider x:Name="ScaleSlider" Grid.Column="1" Minimum="0.5" Maximum="1.5" Value="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="PreviewUpdate_Trigger"/>
+                            <TextBlock Text="Large" Grid.Column="2" Foreground="{DynamicResource B_FF888888}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        </Grid>
 
-                    <Grid Margin="0,0,0,20">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="10"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <StackPanel Grid.Column="0">
-                            <TextBlock Text="MAP SIZE" Style="{StaticResource SettingLabel}"/>
-                            <ComboBox x:Name="MapCombo" Focusable="False" FontSize="14" Padding="8,6" SelectionChanged="SilentUpdate_Trigger">
-                                <ComboBoxItem Content="Small"/>
-                                <ComboBoxItem Content="Medium"/>
-                                <ComboBoxItem Content="Large"/>
-                            </ComboBox>
-                        </StackPanel>
-
-                        <StackPanel Grid.Column="2">
-                            <TextBlock Text="GHOST SPEED" Style="{StaticResource SettingLabel}"/>
-                            <ComboBox x:Name="SpeedCombo" Focusable="False" FontSize="14" Padding="8,6" SelectionChanged="SilentUpdate_Trigger">
-                                <ComboBoxItem Content="50% Speed"/>
-                                <ComboBoxItem Content="75% Speed"/>
-                                <ComboBoxItem Content="100% Speed"/>
-                                <ComboBoxItem Content="125% Speed"/>
-                                <ComboBoxItem Content="150% Speed"/>
-                            </ComboBox>
-                        </StackPanel>
-                    </Grid>
-
-                    <TextBlock Text="AUDIO SETTINGS" Style="{StaticResource SettingLabel}"/>
-                    <Border Background="#FF1C1C1F" BorderBrush="#FF2A2A2E" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,0,0,20">
+                        <Grid>
+                            <TextBlock Text="BACKGROUND OPACITY" Style="{StaticResource SettingLabel}"/>
+                            <TextBlock x:Name="OpacityValueLabel" Style="{StaticResource SettingLabel}" HorizontalAlignment="Right"/>
+                        </Grid>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock x:Name="VolumeLabel" Text="Volume (100%)" Foreground="#CCCCCC" FontSize="13" VerticalAlignment="Center" Margin="0,0,10,0" MinWidth="95"/>
-                            <Slider x:Name="VolumeSlider" Grid.Column="1" Minimum="0" Maximum="1" Value="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="VolumeSlider_ValueChanged" VerticalAlignment="Center" Margin="0,0,15,0"/>
-                            <Button Grid.Column="2" Content="TEST" Style="{StaticResource ModernButton}" Width="50" Height="24" FontSize="11" Click="TestAudio_Click"/>
+                            <TextBlock Text="Clear" Foreground="{DynamicResource B_FF888888}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Slider x:Name="OpacitySlider" Grid.Column="1" Minimum="0" Maximum="1" Value="0.8" TickFrequency="0.05" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="PreviewUpdate_Trigger"/>
+                            <TextBlock Text="Solid" Grid.Column="2" Foreground="{DynamicResource B_FF888888}" VerticalAlignment="Center" Margin="10,0,0,0"/>
                         </Grid>
-                    </Border>
-                </StackPanel>
-
-                <StackPanel Grid.Column="2">
-
-                    <TextBlock Text="OVERLAY POSITION" Style="{StaticResource SettingLabel}"/>
-                    <ComboBox x:Name="CmbPosition" FontSize="14" Padding="8,6" Margin="0,0,0,20" SelectionChanged="PreviewUpdate_Trigger">
-                        <ComboBoxItem Content="Top Left"/>
-                        <ComboBoxItem Content="Top Centre"/>
-                        <ComboBoxItem Content="Top Right"/>
-                    </ComboBox>
-
-                    <TextBlock x:Name="DisplayLabel" Text="DISPLAY SETTINGS" Style="{StaticResource SettingLabel}"/>
-                    <ComboBox x:Name="CmbDisplay" FontSize="14" Padding="8,6" Margin="0,0,0,16" SelectionChanged="Display_Changed"/>
-
-                    <Grid>
-                        <TextBlock Text="OVERLAY SIZE" Style="{StaticResource SettingLabel}"/>
-                        <TextBlock x:Name="ScaleValueLabel" Style="{StaticResource SettingLabel}" HorizontalAlignment="Right"/>
-                    </Grid>
-                    <Grid Margin="0,0,0,20">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Small" Foreground="#888888" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <Slider x:Name="ScaleSlider" Grid.Column="1" Minimum="0.5" Maximum="1.5" Value="1.0" TickFrequency="0.05" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="PreviewUpdate_Trigger"/>
-                        <TextBlock Text="Large" Grid.Column="2" Foreground="#888888" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                    </Grid>
-
-                    <Grid>
-                        <TextBlock Text="BACKGROUND OPACITY" Style="{StaticResource SettingLabel}"/>
-                        <TextBlock x:Name="OpacityValueLabel" Style="{StaticResource SettingLabel}" HorizontalAlignment="Right"/>
-                    </Grid>
-                    <Grid Margin="0,0,0,20">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Clear" Foreground="#888888" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <Slider x:Name="OpacitySlider" Grid.Column="1" Minimum="0" Maximum="1" Value="0.8" TickFrequency="0.05" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="PreviewUpdate_Trigger"/>
-                        <TextBlock Text="Solid" Grid.Column="2" Foreground="#888888" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                    </Grid>
-                </StackPanel>
-
-                <StackPanel Grid.Row="1" Grid.Column="0">
-                    <TextBlock Text="HOTKEYS" Style="{StaticResource SettingLabel}"/>
-                    <Button Content="CONFIGURE HOTKEYS" Style="{StaticResource ModernButton}" Height="38" Margin="0,0,0,20" Click="OpenHotkeys_Click"/>
-                </StackPanel>
-
-                <StackPanel Grid.Row="1" Grid.Column="2">
-                    <TextBlock Text="OVERLAY MODULES" Style="{StaticResource SettingLabel}"/>
-                    <Button Content="CONFIGURE MODULES" Style="{StaticResource ModernButton}" Height="38" Margin="0,0,0,20" Click="OpenModules_Click"/>
-                </StackPanel>
-
-            </Grid>
-
-            <Border Grid.Row="2" Background="Transparent" BorderBrush="#FF252528" BorderThickness="0,1,0,0" Padding="15" CornerRadius="0,0,8,8">
-                <Grid>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                        <Button Style="{StaticResource ModernButton}" Height="38" Width="180" Margin="0,0,10,0" Click="CloseButton_Click">
-                            <TextBlock Text="CLOSE MENU"/>
-                        </Button>
-                        <Button Style="{StaticResource ModernButton}" Height="38" Width="180" Margin="10,0,0,0" Click="CloseOverlay_Click">
-                            <TextBlock Text="EXIT OVERLAY" Foreground="#FFFF5555"/>
-                        </Button>
                     </StackPanel>
-                    <TextBlock x:Name="VersionLabel" Foreground="#FF55555A" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                </Grid>
-            </Border>
 
-            <Border x:Name="ModulesModalOverlay" Grid.RowSpan="3" Background="#D8000000" CornerRadius="8" Visibility="Collapsed" Panel.ZIndex="100" MouseLeftButtonDown="ModulesModalOverlay_MouseLeftButtonDown">
-                <Border Background="#FF1C1C1F" BorderBrush="#FF2A2A2E" BorderThickness="1" CornerRadius="8" Width="520" Padding="30,24,30,26" HorizontalAlignment="Center" VerticalAlignment="Center" MouseLeftButtonDown="ModalContent_MouseLeftButtonDown">
-                    <StackPanel>
-
-                        <Grid Margin="0,0,0,18">
-                            <TextBlock Text="Modules" Foreground="White" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,42,0">
-                                <Button Content="ALL AUTO" Tag="Auto" Style="{StaticResource ModernButton}"
-                                        Height="24" Width="80" FontSize="10" Margin="0,0,6,0" Click="ModulePreset_Click"/>
-                                <Button Content="ALL ALWAYS" Tag="Always" Style="{StaticResource ModernButton}"
-                                        Height="24" Width="90" FontSize="10" Click="ModulePreset_Click"/>
-                            </StackPanel>
-                            <Button Style="{StaticResource CloseButtonStyle}" Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Center" Click="CloseModules_Click"/>
+                    <DockPanel x:Name="PageModules" Visibility="Collapsed" LastChildFill="False">
+                        <Grid DockPanel.Dock="Bottom">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="10"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button Content="ALL AUTO HIDE" Tag="Auto" Style="{StaticResource ModernButton}" Height="38" Click="ModulePreset_Click"/>
+                            <Button Grid.Column="2" Content="ALL ALWAYS SHOW" Tag="Always" Style="{StaticResource ModernButton}" Height="38" Click="ModulePreset_Click"/>
                         </Grid>
+                        <StackPanel DockPanel.Dock="Top">
 
                         <Grid Margin="0,0,0,4">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <TextBlock Text="TIMERS" Style="{StaticResource ModeGroupLabel}"/>
-                            <Border Grid.Column="1" Margin="10,0,0,0" Height="1" Background="#FF252528" VerticalAlignment="Center"/>
+                            <Border Grid.Column="1" Margin="10,0,0,0" Height="1" Background="{DynamicResource B_FF252528}" VerticalAlignment="Center"/>
                         </Grid>
 
                         <Grid Height="34">
@@ -422,7 +547,7 @@
                         <Grid Margin="0,10,0,4">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <TextBlock Text="MODIFIERS" Style="{StaticResource ModeGroupLabel}"/>
-                            <Border Grid.Column="1" Margin="10,0,0,0" Height="1" Background="#FF252528" VerticalAlignment="Center"/>
+                            <Border Grid.Column="1" Margin="10,0,0,0" Height="1" Background="{DynamicResource B_FF252528}" VerticalAlignment="Center"/>
                         </Grid>
 
                         <Grid Height="34">
@@ -448,7 +573,7 @@
                         <Grid Margin="0,10,0,4">
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <TextBlock Text="PANELS" Style="{StaticResource ModeGroupLabel}"/>
-                            <Border Grid.Column="1" Margin="10,0,0,0" Height="1" Background="#FF252528" VerticalAlignment="Center"/>
+                            <Border Grid.Column="1" Margin="10,0,0,0" Height="1" Background="{DynamicResource B_FF252528}" VerticalAlignment="Center"/>
                         </Grid>
 
                         <Grid Height="34">
@@ -471,40 +596,23 @@
                             </Border>
                         </Grid>
 
-                    </StackPanel>
-                </Border>
-            </Border>
+                        </StackPanel>
+                    </DockPanel>
 
-            <Border x:Name="HotkeysModalOverlay" Grid.RowSpan="3" Background="#D8000000" CornerRadius="8" Visibility="Collapsed" Panel.ZIndex="100" MouseLeftButtonDown="HotkeysModalOverlay_MouseLeftButtonDown">
-                <Border Background="#FF1C1C1F" BorderBrush="#FF2A2A2E" BorderThickness="1" CornerRadius="8" Width="550" Padding="30" HorizontalAlignment="Center" VerticalAlignment="Center" MouseLeftButtonDown="ModalContent_MouseLeftButtonDown">
-                    <StackPanel>
-
-                        <Grid Margin="0,0,0,20">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <TextBlock Grid.Column="0" Text="Configure Hotkeys" Foreground="White" FontSize="20" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,20,0"/>
-
-                            <RadioButton x:Name="TabMain" Grid.Column="2" Content="Main" Style="{StaticResource TabPillStyle}" GroupName="HotkeyTabs" IsChecked="True" Checked="Tab_Checked"/>
-                            <RadioButton x:Name="TabEvidence" Grid.Column="3" Content="Evidence" Style="{StaticResource TabPillStyle}" GroupName="HotkeyTabs" Checked="Tab_Checked"/>
-
-                            <Button Grid.Column="4" Style="{StaticResource CloseButtonStyle}" Width="30" Height="30" Margin="15,0,0,0" HorizontalAlignment="Right" VerticalAlignment="Center" Click="CloseHotkeys_Click"/>
+                    <DockPanel x:Name="PageHotkeys" Visibility="Collapsed" LastChildFill="False">
+                        <Grid DockPanel.Dock="Top" Margin="0,0,0,16">
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                                <RadioButton x:Name="TabMain" Content="Main" Style="{StaticResource TabPillStyle}" GroupName="HotkeyTabs" IsChecked="True" Checked="Tab_Checked"/>
+                                <RadioButton x:Name="TabEvidence" Content="Evidence" Style="{StaticResource TabPillStyle}" GroupName="HotkeyTabs" Margin="0" Checked="Tab_Checked"/>
+                            </StackPanel>
                         </Grid>
-
-                        <TextBlock Text="Click a button below, then press any key on your keyboard to assign it to that action. Press ESC to cancel." Foreground="#FFAAAAAA" FontSize="13" Margin="0,0,0,15" TextWrapping="Wrap"/>
-
-                        <Border Background="#FF2A2A2E" CornerRadius="6" Padding="15" Margin="0,0,0,20">
+                        <Button DockPanel.Dock="Bottom" Content="RESET TO DEFAULT" Style="{StaticResource ModernButton}" Height="38" Click="ResetBinds_Click"/>
+                        <Border DockPanel.Dock="Top" Background="{DynamicResource B_FF2A2A2E}" CornerRadius="6" Padding="15">
                             <Grid>
-                                <!-- MAIN HOTKEYS, grouped by purpose -->
                                 <StackPanel x:Name="MainHotkeysGrid" Visibility="Visible">
                                     <StackPanel.Resources>
                                         <Style x:Key="BindGroupHeader" TargetType="TextBlock">
-                                            <Setter Property="Foreground" Value="#FFB455FF"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource B_FFB455FF}"/>
                                             <Setter Property="FontSize" Value="11"/>
                                             <Setter Property="FontWeight" Value="Bold"/>
                                             <Setter Property="Margin" Value="2,9,0,3"/>
@@ -551,9 +659,8 @@
                                     </Grid>
                                 </StackPanel>
 
-                                <!-- EVIDENCE HOTKEYS -->
                                 <StackPanel x:Name="EvidenceHotkeysGrid" Visibility="Collapsed">
-                                    <TextBlock Text="EVIDENCE TOGGLES" Foreground="#FFB455FF" FontSize="11" FontWeight="Bold" Margin="2,0,0,6"/>
+                                    <TextBlock Text="EVIDENCE TOGGLES" Foreground="{DynamicResource B_FFB455FF}" FontSize="11" FontWeight="Bold" Margin="2,0,0,6"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -582,10 +689,42 @@
                             </Grid>
                         </Border>
 
-                        <Button Content="RESET TO DEFAULT" Style="{StaticResource ModernButton}" Height="38" Click="ResetBinds_Click"/>
+                    </DockPanel>
+
+                    <DockPanel x:Name="PageTutorials" Visibility="Collapsed">
+                        <Button DockPanel.Dock="Bottom" Content="REPLAY FULL TUTORIAL" Style="{StaticResource ModernButton}" Height="38" Margin="0,16,0,0" Click="ReplayFullTutorial_Click"/>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+                            <StackPanel x:Name="TutorialRows"/>
+                        </ScrollViewer>
+                    </DockPanel>
+
+                    <StackPanel x:Name="PageUpdates" Visibility="Collapsed">
+                        <Border Background="{DynamicResource B_FF1C1C1F}" BorderBrush="{DynamicResource B_FF2A2A2E}" BorderThickness="1" CornerRadius="6" Padding="16,14">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="VersionLabel" Foreground="{DynamicResource TextStrongBrush}" FontSize="22" FontWeight="Bold"/>
+                                    <TextBlock x:Name="UpdateStatusLabel" Foreground="{DynamicResource B_FFAAAAAA}" FontSize="13" Margin="0,2,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+                                <Button x:Name="BtnCheckUpdates" Grid.Column="1" Content="CHECK FOR UPDATES" Style="{StaticResource ModernButton}" Height="28" Width="150" FontSize="11" VerticalAlignment="Center" Click="CheckUpdates_Click"/>
+                            </Grid>
+                        </Border>
+
+                        <Border x:Name="SkippedRow" Background="{DynamicResource B_FF1C1C1F}" BorderBrush="{DynamicResource B_FF2A2A2E}" BorderThickness="1" CornerRadius="6" Padding="16,12" Margin="0,10,0,0" Visibility="Collapsed">
+                            <Grid>
+                                <TextBlock Foreground="{DynamicResource B_FFDDDDDD}" FontSize="14" VerticalAlignment="Center">
+                                    <Run Text="Skipped"/> <Run x:Name="SkippedVersionRun" Foreground="{DynamicResource TextStrongBrush}" FontWeight="SemiBold"/>
+                                </TextBlock>
+                                <Button Content="UNDO SKIP" Style="{StaticResource ModernButton}" Height="24" Width="84" FontSize="10" HorizontalAlignment="Right" VerticalAlignment="Center" Click="UndoSkip_Click"/>
+                            </Grid>
+                        </Border>
                     </StackPanel>
-                </Border>
-            </Border>
+
+                </Grid>
+            </Grid>
 
         </Grid>
     </Border>

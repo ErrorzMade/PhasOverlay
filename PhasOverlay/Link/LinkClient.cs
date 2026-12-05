@@ -48,6 +48,9 @@ namespace PhasOverlay.Link
 
         public int Generation => _generation;
 
+        /// <summary>Why the last ConnectAsync failed, as a category only. Never the address.</summary>
+        public string LastConnectFailure { get; private set; } = "";
+
         public event Action<string, int>? MessageReceived;
         public event Action<LinkClosedInfo, int>? SocketClosed;
 
@@ -99,11 +102,16 @@ namespace PhasOverlay.Link
             using var attempt = CancellationTokenSource.CreateLinkedTokenSource(token);
             attempt.CancelAfter(_connectTimeout);
             try { await socket.ConnectAsync(RoomUri(code, true, contentHash), attempt.Token); }
-            catch
+            catch (Exception ex)
             {
+                LastConnectFailure = token.IsCancellationRequested ? "cancelled"
+                    : attempt.IsCancellationRequested ? "timeout"
+                    : ex is System.Net.WebSockets.WebSocketException ws ? "websocket_" + ws.WebSocketErrorCode
+                    : ex.GetType().Name;
                 socket.Dispose();
                 return false;
             }
+            LastConnectFailure = "";
 
             _socket = socket;
             _receiveCancel = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -117,7 +125,8 @@ namespace PhasOverlay.Link
             {
                 string? message;
                 try { message = await socket.ReceiveTextAsync(token); }
-                catch (OperationCanceledException) { return; }
+                // A missed keepalive pong also surfaces as OperationCanceledException; only our own cancel ends quietly.
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
                 catch { message = null; }
 
                 if (generation != Volatile.Read(ref _generation)) return;

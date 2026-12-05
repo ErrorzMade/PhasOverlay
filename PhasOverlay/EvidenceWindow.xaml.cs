@@ -71,6 +71,14 @@ namespace PhasOverlay
             }
         }
 
+        private Visibility _cardVisibility = Visibility.Visible;
+        /// <summary>Filtered-out cards are collapsed rather than removed, so a filter change never rebuilds a card.</summary>
+        public Visibility CardVisibility
+        {
+            get { return _cardVisibility; }
+            set { if (_cardVisibility != value) { _cardVisibility = value; OnPropertyChanged(); } }
+        }
+
         private bool _isSpeedHighlighted = false;
         public bool IsSpeedHighlighted
         {
@@ -78,16 +86,20 @@ namespace PhasOverlay
             set { _isSpeedHighlighted = value; OnPropertyChanged(); }
         }
 
+        public SpeedFit SpeedFit { get; set; } = SpeedFit.All;
+        public string SpeedText { get; set; } = string.Empty;
+
         private List<string> _confirmedEvidence = new List<string>();
         private List<string> _ruledOutEvidence = new List<string>();
 
         /// <summary>
-        /// Tints the card's evidence tags to match the user's own toggles. Below 3 evidence a
-        /// ghost can hide evidence, so a surviving ghost may legitimately carry a ruled-out tag.
-        /// That is the point: it shows the ghost is still possible despite the rule-out.
+        /// Below 3 evidence a ghost can hide evidence, so a ghost that is still possible may carry a
+        /// ruled-out tag.
         /// </summary>
         public void SetEvidenceStates(List<string> confirmed, List<string> ruledOut)
         {
+            // Every filter pass calls this for every ghost; an unchanged state must not rebuild the tags.
+            if (_confirmedEvidence.SequenceEqual(confirmed) && _ruledOutEvidence.SequenceEqual(ruledOut)) return;
             _confirmedEvidence = confirmed;
             _ruledOutEvidence = ruledOut;
             OnPropertyChanged(nameof(EvidenceIcons));
@@ -122,11 +134,8 @@ namespace PhasOverlay
         }
 
         /// <summary>
-        /// Evidence tags shown on the ghost cards. Only the genuinely unambiguous abbreviations
-        /// are shortened (EMF/DOTS/UV). The rest stay close to the in-game wording, because
-        /// terse forms like "BOX"/"BOOK" were not clear enough. The full name is on each tag's
-        /// tooltip, and the detail modal always spells evidence out in full. An unrecognised
-        /// evidence type falls back to its own name rather than rendering blank.
+        /// Only EMF, DOTS and UV are shortened; "BOX" and "BOOK" were not clear enough. An unknown
+        /// evidence type falls back to its own name.
         /// </summary>
         private static string ShortEvidenceLabel(string evidence)
         {
@@ -213,11 +222,14 @@ namespace PhasOverlay
     public partial class EvidenceWindow : Window
     {
         [System.Runtime.InteropServices.DllImport("winmm.dll")]
-        private static extern long mciSendString(string command, string returnValue, int returnLength, IntPtr winHandle);
+        private static extern long mciSendString(string command, string? returnValue, int returnLength, IntPtr winHandle);
 
         private MainWindow _main;
         private List<GhostData> _masterGhostList = new List<GhostData>();
+        public int RosterCount => _masterGhostList.Count;
         private List<GhostData> _visibleGhosts = new List<GhostData>();
+        // Bound once to the whole roster; a filter pass only shows and hides cards instead of rebuilding them.
+        private readonly System.Collections.ObjectModel.ObservableCollection<GhostData> _ghostView = new();
         private int _evidenceGivenLimit = 3;
 
         private System.Windows.Threading.DispatcherTimer _playbackDurationTimer;
@@ -234,12 +246,27 @@ namespace PhasOverlay
         {
             ConfirmEvidence,
             RuleOutEvidence,
+            HideGhost,
             ExpandGhost,
             CloseGhost,
-            OpenSettings,
-            ChangeMap,
-            ResetTracker
+            ResetTracker,
+            GameSettings,
+            ZeroPickCustom,
+            ZeroSetEvidence,
+            ZeroAnswer
         }
+
+        private static readonly Dictionary<string, EvidenceTutorialStep[]> TutorialLessonSteps = new()
+        {
+            ["confirm"] = new[] { EvidenceTutorialStep.ConfirmEvidence },
+            ["rule-out"] = new[] { EvidenceTutorialStep.RuleOutEvidence, EvidenceTutorialStep.HideGhost },
+            ["details"] = new[] { EvidenceTutorialStep.ExpandGhost, EvidenceTutorialStep.CloseGhost },
+            ["reset"] = new[] { EvidenceTutorialStep.ResetTracker },
+            ["game-settings"] = new[] { EvidenceTutorialStep.GameSettings },
+            ["zero-evidence"] = new[] { EvidenceTutorialStep.ZeroPickCustom, EvidenceTutorialStep.ZeroSetEvidence, EvidenceTutorialStep.ZeroAnswer },
+        };
+
+        private const int TutorialDifficultyProfessional = 2, TutorialDifficultyNightmare = 3;
 
         private bool _tutorialMode = false;
         private EvidenceTutorialStep _tutorialStep;
@@ -255,12 +282,19 @@ namespace PhasOverlay
         private object _tutorialCloseCursorValue = DependencyProperty.UnsetValue;
         private int _tutorialRun = 0;
         private int _tutorialOriginalMapSize;
-        private int _tutorialMapBeforeChange;
-        private bool _tutorialMatchSetupWasOpen;
+        private List<(string Lesson, EvidenceTutorialStep Step)> _tutorialQueue = new();
+        private List<string> _tutorialLessons = new();
+        private int _tutorialIndex;
+        private bool _tutorialSkipping;
+        private bool _tutorialFinishedShown;
+        private string? _tutorialCheckId;
+        private (int Difficulty, int EvidenceLimit, int CustomDuration, double Speed, WeeklyEntry? Weekly) _tutorialMatch;
+        private Dictionary<string, string> _tutorialAnswers = new();
         private bool?[] _tutorialEvidenceSnapshot = Array.Empty<bool?>();
         private bool[] _tutorialHuntSnapshot = Array.Empty<bool>();
         private bool[] _tutorialSpeedSnapshot = Array.Empty<bool>();
         private Dictionary<string, int> _tutorialGhostSnapshot = new Dictionary<string, int>();
+        private string _tutorialHideName = "";
         private readonly Dictionary<FrameworkElement, (object IsEnabled, object Opacity)> _tutorialControlSnapshot =
             new Dictionary<FrameworkElement, (object, object)>();
         private readonly Dictionary<ContentPresenter, (object Opacity, object IsHitTestVisible)> _tutorialGhostVisualSnapshot =
@@ -273,10 +307,11 @@ namespace PhasOverlay
             _playbackDurationTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
             _playbackDurationTimer.Tick += (s, e) => StopFootstepPlayback();
             _evidenceGivenLimit = _main.EvidenceLimit;
+            ChkOrb.SizeChanged += (s, e) => SizeChecksScroller();
             LoadGhostData();
             ApplyFilteringEngine();
 
-            // Re-synced on every reshow in case Settings changed while the tracker was hidden.
+            // Re-synced on every reshow, since the weekly and the room can change while it is hidden.
             RefreshWeeklyComboItem();
             SyncMatchControls();
             IsVisibleChanged += (s, e) =>
@@ -288,9 +323,9 @@ namespace PhasOverlay
                 }
                 else
                 {
-                    // Hiding via the evidence hotkey bypasses Close_Click/OnClosing, so without
-                    // this the footsteps keep playing (and the ramp keeps running its per-frame
-                    // dot animation) from a window you can no longer see.
+                    EndNaming();
+                    // The evidence hotkey hides the window without Close_Click or OnClosing, so playback
+                    // would carry on from a hidden window.
                     StopGraphPlayback();
                     StopFootstepPlayback();
                 }
@@ -299,18 +334,32 @@ namespace PhasOverlay
             _ = RefreshGhostDataAsync();
             _main.WeeklyDataStateChanged += OnWeeklyDataStateChanged;
 
-            this.Loaded += (s, e) => DisplayService.CenterOn(this, _main.DisplayIndex);
+            WindowFit.Attach(this, () => _main.EvidenceDisplayIndex);
         }
 
-        public void StartTutorial(Action<bool> finished)
+        public void StartTutorial(IReadOnlyList<string> lessonIds, Action<bool> finished)
         {
             if (_tutorialMode) return;
 
+            _tutorialQueue = lessonIds
+                .Where(id => TutorialLessonSteps.ContainsKey(id) && (id != "zero-evidence" || HasZeroEvidenceChecks))
+                .SelectMany(id => TutorialLessonSteps[id].Select(step => (id, step)))
+                .ToList();
+            if (_tutorialQueue.Count == 0)
+            {
+                finished(true);
+                return;
+            }
+            _tutorialLessons = _tutorialQueue.Select(q => q.Lesson).Distinct().ToList();
+            _tutorialIndex = 0;
+
+            EndNaming();
             _tutorialMode = true;
             _tutorialFinished = finished;
             _tutorialRun++;
             _tutorialOriginalMapSize = _main.MapSizeIndex;
-            _tutorialMatchSetupWasOpen = BtnMatchSetup.IsChecked == true;
+            _tutorialMatch = (_main.DifficultyIndex, _main.EvidenceLimit, _main.CustomDurationIndex, _main.SpeedMultiplierSetting, _main.ActiveWeekly);
+            _tutorialAnswers = new Dictionary<string, string>(_checkAnswers);
             _tutorialEvidenceSnapshot = Enumerable.Range(1, 7).Select(GetEvidenceState).ToArray();
             _tutorialHuntSnapshot = new[]
             {
@@ -332,17 +381,49 @@ namespace PhasOverlay
             _tutorialCloseCursorValue = BtnCloseWindow.ReadLocalValue(FrameworkElement.CursorProperty);
 
             ResetTracker();
-            BtnMatchSetup.IsChecked = false;
             BtnCloseWindow.IsEnabled = false;
             BtnCloseWindow.Opacity = 0.28;
             BtnCloseWindow.Cursor = Cursors.Arrow;
             GhostModalOverlay.Visibility = Visibility.Collapsed;
             TutorialCoach.Visibility = Visibility.Visible;
-            _tutorialStep = EvidenceTutorialStep.ConfirmEvidence;
-            ShowTutorialStep();
+            EnterTutorialStep();
 
             if (!IsVisible) Show();
             Activate();
+        }
+
+        // Sets up what a step needs. Separate from ShowTutorialStep, which SyncMatchControls re-runs.
+        private void EnterTutorialStep()
+        {
+            _tutorialStep = _tutorialQueue[_tutorialIndex].Step;
+
+            if (_tutorialStep == EvidenceTutorialStep.GameSettings)
+            {
+                ResetTracker();
+                SetTutorialMatch(TutorialDifficultyProfessional);
+            }
+            else if (_tutorialStep == EvidenceTutorialStep.ZeroPickCustom)
+            {
+                ResetTracker();
+                if (_main.DifficultyIndex is MainWindow.DiffCustom or MainWindow.DiffWeekly) SetTutorialMatch(TutorialDifficultyProfessional);
+            }
+            else if (_tutorialStep == EvidenceTutorialStep.ZeroAnswer)
+            {
+                _checkAnswers.Clear();
+                _tutorialCheckId = (_checks.FirstOrDefault(c => c.Id == "los-speedup") ?? _checks.FirstOrDefault())?.Id;
+                ApplyFilteringEngine();
+            }
+
+            ShowTutorialStep();
+        }
+
+        private void SetTutorialMatch(int difficulty)
+        {
+            _main.ActiveWeekly = null;
+            _main.DifficultyIndex = difficulty;
+            _main.ApplyPresetEvidence();
+            _main.RecomputeHuntDuration();
+            SyncMatchControls();
         }
 
         private void ShowTutorialStep()
@@ -351,8 +432,11 @@ namespace PhasOverlay
             RestoreGhostTutorialVisuals();
             DimTutorialControls();
 
-            int number = (int)_tutorialStep + 1;
-            TutorialStepText.Text = $"{number} OF 7";
+            int number = _tutorialLessons.IndexOf(_tutorialQueue[_tutorialIndex].Lesson) + 1;
+            TutorialStepText.Text = $"{number} OF {_tutorialLessons.Count}";
+            TutorialBody.Visibility = Visibility.Visible;
+            BtnTutorialSkip.Content = "Skip";
+            BtnTutorialSkip.SetResourceReference(ForegroundProperty, "B_FF888888");
             TutorialCoach.VerticalAlignment = VerticalAlignment.Top;
             TutorialCoach.Margin = new Thickness(0, 18, 0, 0);
 
@@ -366,30 +450,49 @@ namespace PhasOverlay
 
                 case EvidenceTutorialStep.RuleOutEvidence:
                     TutorialTitle.Text = "Rule Out Evidence";
-                    TutorialBody.Text = ChkDots.IsChecked == true
-                        ? "D.O.T.S is selected. Click it once more to rule it out."
-                        : "Click D.O.T.S Projector twice. The first click confirms it and the second rules it out.";
+                    TutorialBody.Text = "Right-click D.O.T.S Projector to rule it out in one click.";
                     AllowTutorialTarget(ChkDots);
+                    break;
+
+                case EvidenceTutorialStep.HideGhost:
+                    TutorialTitle.Text = "Hide A Ghost";
+                    // Not Dayan: the next tutorial opens Dayan's details.
+                    _tutorialHideName = (_visibleGhosts.FirstOrDefault(g => g.Name != "Dayan" && g.CardState != HiddenCard) ?? _visibleGhosts.FirstOrDefault())?.Name ?? "";
+                    TutorialBody.Text = $"Middle-click {_tutorialHideName} to take it off the list. Show Hidden or Reset Tracker brings it back.";
+                    GhostScrollViewer.IsEnabled = true;
+                    GhostScrollViewer.Opacity = 1.0;
+                    DimGhostsExcept(_tutorialHideName);
+                    if (FindGhostCard(_tutorialHideName) is { } hideCard) AllowTutorialTarget(hideCard);
+                    else
+                    {
+                        string hideName = _tutorialHideName;
+                        _ = Dispatcher.BeginInvoke(new Action(() =>
+                        {
+                            if (!_tutorialMode || _tutorialStep != EvidenceTutorialStep.HideGhost) return;
+                            if (FindGhostCard(hideName) is { } delayedCard) AllowTutorialTarget(delayedCard);
+                        }), System.Windows.Threading.DispatcherPriority.Loaded);
+                    }
                     break;
 
                 case EvidenceTutorialStep.ExpandGhost:
                     TutorialTitle.Text = "Inspect A Ghost";
-                    TutorialBody.Text = "Use the plus button on Dayan to open its full information.";
+                    string ghostName = (_visibleGhosts.FirstOrDefault(g => g.Name == "Dayan") ?? _visibleGhosts.FirstOrDefault())?.Name ?? "";
+                    TutorialBody.Text = $"Use the plus button on {ghostName} to open its full information.";
                     GhostScrollViewer.IsEnabled = true;
                     GhostScrollViewer.Opacity = 1.0;
-                    DimGhostsExcept("Dayan");
+                    DimGhostsExcept(ghostName);
 
-                    Button? dayanExpand = FindGhostExpandButton("Dayan");
-                    if (dayanExpand != null)
+                    Button? expandButton = FindGhostExpandButton(ghostName);
+                    if (expandButton != null)
                     {
-                        AllowTutorialTarget(dayanExpand, true);
+                        AllowTutorialTarget(expandButton, true);
                     }
                     else
                     {
                         _ = Dispatcher.BeginInvoke(new Action(() =>
                         {
                             if (!_tutorialMode || _tutorialStep != EvidenceTutorialStep.ExpandGhost) return;
-                            Button? delayedTarget = FindGhostExpandButton("Dayan");
+                            Button? delayedTarget = FindGhostExpandButton(ghostName);
                             if (delayedTarget != null) AllowTutorialTarget(delayedTarget, true);
                         }), System.Windows.Threading.DispatcherPriority.Loaded);
                     }
@@ -401,25 +504,48 @@ namespace PhasOverlay
                     AllowTutorialTarget(BtnCloseGhostModal);
                     break;
 
-                case EvidenceTutorialStep.OpenSettings:
-                    TutorialTitle.Text = "Open Game Settings";
-                    TutorialBody.Text = "Open Game Settings to keep the tracker matched to the current contract.";
-                    AllowTutorialTarget(BtnMatchSetup);
-                    break;
-
-                case EvidenceTutorialStep.ChangeMap:
-                    TutorialTitle.Text = "Change The Map Size";
-                    TutorialBody.Text = "Change the map size. Match settings keep hunt timing and ghost information accurate.";
-                    _tutorialMapBeforeChange = CtxMap.SelectedIndex;
-                    TutorialCoach.VerticalAlignment = VerticalAlignment.Bottom;
-                    TutorialCoach.Margin = new Thickness(0, 0, 0, 18);
-                    AllowTutorialTarget(CtxMap);
-                    break;
-
                 case EvidenceTutorialStep.ResetTracker:
                     TutorialTitle.Text = "Reset The Tracker";
-                    TutorialBody.Text = "Reset the tracker when a new investigation begins. This clears the tutorial choices too.";
+                    TutorialBody.Text = "Reset the tracker when a new investigation begins.";
                     AllowTutorialTarget(BtnResetTracker);
+                    break;
+
+                case EvidenceTutorialStep.GameSettings:
+                    TutorialTitle.Text = "Game Settings";
+                    TutorialBody.Text = "These are your game settings. Your Difficulty setting influences your Evidence Given. Select Nightmare from the drop-down menu. On 2 evidence or less, an underlined evidence means the ghost is forced to show that evidence.";
+                    TutorialCoach.VerticalAlignment = VerticalAlignment.Bottom;
+                    TutorialCoach.Margin = new Thickness(0, 0, 0, 18);
+                    AllowTutorialTarget(CtxDifficulty);
+                    break;
+
+                case EvidenceTutorialStep.ZeroPickCustom:
+                    TutorialTitle.Text = "Custom Difficulty";
+                    TutorialBody.Text = "Custom unlocks every game setting, including 0 evidence. Select Custom from the drop-down menu.";
+                    TutorialCoach.VerticalAlignment = VerticalAlignment.Bottom;
+                    TutorialCoach.Margin = new Thickness(0, 0, 0, 18);
+                    AllowTutorialTarget(CtxDifficulty);
+                    break;
+
+                case EvidenceTutorialStep.ZeroSetEvidence:
+                    TutorialTitle.Text = "No Evidence, No Problem";
+                    TutorialBody.Text = "Set Evidence Given to 0. The evidence list turns into yes or no questions.";
+                    TutorialCoach.VerticalAlignment = VerticalAlignment.Bottom;
+                    TutorialCoach.Margin = new Thickness(0, 0, 0, 18);
+                    AllowTutorialTarget(CtxEvidenceGiven);
+                    break;
+
+                case EvidenceTutorialStep.ZeroAnswer:
+                    string question = _checks.FirstOrDefault(c => c.Id == _tutorialCheckId)?.Question ?? "";
+                    TutorialTitle.Text = "Answer What You See";
+                    TutorialBody.Text = $"Answer Yes to \"{question}\" A yes rules out only the ghosts it's certain about.";
+                    TutorialCoach.VerticalAlignment = VerticalAlignment.Bottom;
+                    TutorialCoach.Margin = new Thickness(0, 0, 0, 18);
+                    if (_tutorialCheckId != null && _checkRows.TryGetValue(_tutorialCheckId, out var targetRow))
+                    {
+                        AllowTutorialTarget(targetRow.Yes);
+                        // The checklist has only just appeared, so it cannot scroll until it has been laid out.
+                        _ = Dispatcher.BeginInvoke(new Action(() => ((targetRow.Yes.Parent as FrameworkElement)?.Parent as FrameworkElement)?.BringIntoView()), System.Windows.Threading.DispatcherPriority.Loaded);
+                    }
                     break;
             }
         }
@@ -431,9 +557,8 @@ namespace PhasOverlay
                 ChkEmf, ChkDots, ChkUv, ChkFreezing, ChkOrb, ChkWriting, ChkBox,
                 TglHuntVeryEarly, TglHuntEarly, TglHuntNormal, TglHuntLate,
                 TglSpeedSlow, TglSpeedNormal, TglSpeedFast,
-                TglEv0, TglEv1, TglEv2, TglEv3,
-                BtnResetTracker, BtnMatchSetup, BtnLink, GhostScrollViewer,
-                CtxDifficulty, CtxMap, CtxHunt, CtxSpeed
+                BtnResetTracker, BtnLink, GhostScrollViewer,
+                CtxDifficulty, CtxEvidenceGiven, CtxMap, CtxHunt, CtxSpeed
             };
         }
 
@@ -480,7 +605,7 @@ namespace PhasOverlay
             }
             target.Effect = new System.Windows.Media.Effects.DropShadowEffect
             {
-                Color = (Color)ColorConverter.ConvertFromString(emphasise ? "#FFC66BFF" : "#FFB455FF"),
+                Color = ThemeService.MapColor(emphasise ? "#FFC66BFF" : "#FFB455FF"),
                 BlurRadius = emphasise ? 36 : 18,
                 ShadowDepth = 0,
                 Opacity = emphasise ? 1.0 : 0.9
@@ -502,6 +627,16 @@ namespace PhasOverlay
 
             DataTemplate? template = presenter.ContentTemplate ?? GhostItemsControl.ItemTemplate;
             return template?.FindName("ExpandGhostButton", presenter) as Button;
+        }
+
+        private Border? FindGhostCard(string ghostName)
+        {
+            GhostData? ghost = _visibleGhosts.FirstOrDefault(g => g.Name == ghostName);
+            if (ghost == null) return null;
+            GhostItemsControl.UpdateLayout();
+            if (GhostItemsControl.ItemContainerGenerator.ContainerFromItem(ghost) is not ContentPresenter presenter) return null;
+            DataTemplate? template = presenter.ContentTemplate ?? GhostItemsControl.ItemTemplate;
+            return template?.FindName("CardBorder", presenter) as Border;
         }
 
         private void DimGhostsExcept(string ghostName)
@@ -564,24 +699,47 @@ namespace PhasOverlay
 
         private void AdvanceTutorial()
         {
-            if (!_tutorialMode || _tutorialStep == EvidenceTutorialStep.ResetTracker) return;
-            _tutorialStep++;
-            ShowTutorialStep();
+            if (!_tutorialMode) return;
+            _tutorialIndex++;
+            if (_tutorialIndex >= _tutorialQueue.Count) CompleteTutorial();
+            else EnterTutorialStep();
         }
 
-        private async void CompleteTutorial()
+        private void TutorialSkip_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_tutorialMode) return;
+            if (_tutorialFinishedShown)
+            {
+                EndTutorial(true);
+                return;
+            }
+
+            string lesson = _tutorialQueue[_tutorialIndex].Lesson;
+            while (_tutorialIndex + 1 < _tutorialQueue.Count && _tutorialQueue[_tutorialIndex + 1].Lesson == lesson) _tutorialIndex++;
+
+            _tutorialSkipping = true;
+            if (GhostModalOverlay.Visibility == Visibility.Visible) CloseGhostModal();
+            _tutorialSkipping = false;
+
+            AdvanceTutorial();
+        }
+
+        private void CompleteTutorial()
         {
             if (!_tutorialMode) return;
 
-            int run = _tutorialRun;
             ClearTutorialTarget();
             DimTutorialControls();
+            _tutorialFinishedShown = true;
+            BtnTutorialSkip.Content = "Continue";
+            BtnTutorialSkip.SetResourceReference(ForegroundProperty, "B_FFB455FF");
             TutorialStepText.Text = "DONE";
-            TutorialTitle.Text = "Evidence Basics Complete";
-            TutorialBody.Text = "You can now narrow the ghost list, inspect candidates and keep each investigation configured correctly.";
-
-            await Task.Delay(TimeSpan.FromSeconds(1.5));
-            if (_tutorialMode && _tutorialRun == run) EndTutorial(true);
+            bool basics = _tutorialLessons.Contains("confirm");
+            TutorialTitle.Text = basics ? "Evidence Basics Complete" : "Tutorial Complete";
+            TutorialBody.Text = basics
+                ? "You can now narrow the ghost list, inspect candidates and keep each investigation configured correctly."
+                : "";
+            TutorialBody.Visibility = basics ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void EndTutorial(bool completed)
@@ -590,6 +748,7 @@ namespace PhasOverlay
 
             Action<bool>? finished = _tutorialFinished;
             _tutorialMode = false;
+            _tutorialFinishedShown = false;
             _tutorialFinished = null;
             _tutorialRun++;
 
@@ -603,7 +762,6 @@ namespace PhasOverlay
             _tutorialCloseCursorValue = DependencyProperty.UnsetValue;
             TutorialCoach.Visibility = Visibility.Collapsed;
             GhostModalOverlay.Visibility = Visibility.Collapsed;
-            BtnMatchSetup.IsChecked = _tutorialMatchSetupWasOpen;
             RestoreTutorialControlState();
 
             if (_tutorialEvidenceSnapshot.Length == 7)
@@ -634,7 +792,15 @@ namespace PhasOverlay
                 if (_tutorialGhostSnapshot.TryGetValue(ghost.Name, out int state)) ghost.CardState = state;
             }
 
+            _checkAnswers.Clear();
+            foreach (var answer in _tutorialAnswers) _checkAnswers[answer.Key] = answer.Value;
+
             _main.MapSizeIndex = _tutorialOriginalMapSize;
+            _main.ActiveWeekly = _tutorialMatch.Weekly;
+            _main.DifficultyIndex = _tutorialMatch.Difficulty;
+            _main.EvidenceLimit = _tutorialMatch.EvidenceLimit;
+            _main.CustomDurationIndex = _tutorialMatch.CustomDuration;
+            _main.SpeedMultiplierSetting = _tutorialMatch.Speed;
             _main.RecomputeHuntDuration();
             SyncMatchControls();
             ApplyFilteringEngine();
@@ -648,8 +814,9 @@ namespace PhasOverlay
             var w = WeeklyDataService.GetWeekly();
             if (w != null)
             {
-                ItemWeekly.Content = w.Label;
-                ItemWeekly.ToolTip = w.Tooltip;
+                // The full outdated label is too wide for the header chip, so its date moves to the tooltip.
+                ItemWeekly.Content = w.IsOutdated ? "Weekly (outdated)" : w.Label;
+                ItemWeekly.ToolTip = w.IsOutdated ? $"{w.Label}\n{w.Tooltip}" : w.Tooltip;
                 ItemWeekly.Visibility = Visibility.Visible;
             }
             else
@@ -692,9 +859,26 @@ namespace PhasOverlay
             }
         }
 
-        public string CycleEvidence(int index)
+        /// <summary>False when the filtering engine has locked an unset box, usually because the evidence limit is reached.</summary>
+        public bool IsEvidenceSelectable(int index)
         {
-            CheckBox cb = null;
+            if (_tutorialMode) return true;
+            return index switch
+            {
+                1 => ChkEmf.IsEnabled,
+                2 => ChkDots.IsEnabled,
+                3 => ChkUv.IsEnabled,
+                4 => ChkFreezing.IsEnabled,
+                5 => ChkOrb.IsEnabled,
+                6 => ChkWriting.IsEnabled,
+                7 => ChkBox.IsEnabled,
+                _ => true
+            };
+        }
+
+        public string? CycleEvidence(int index)
+        {
+            CheckBox? cb = null;
             switch (index)
             {
                 case 1: cb = ChkEmf; break;
@@ -745,7 +929,7 @@ namespace PhasOverlay
                 var parts = raw.Split(new string[] { separator }, StringSplitOptions.None);
                 for (int i = 0; i < parts.Length; i++)
                 {
-                    list.Add(new SpeedOption { Display = parts[i], Value = double.Parse(parts[i]), IsClickable = true });
+                    list.Add(new SpeedOption { Display = parts[i], Value = double.Parse(parts[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture), IsClickable = true });
 
                     if (i < parts.Length - 1)
                     {
@@ -755,7 +939,7 @@ namespace PhasOverlay
             }
             else
             {
-                list.Add(new SpeedOption { Display = raw, Value = double.Parse(raw), IsClickable = true });
+                list.Add(new SpeedOption { Display = raw, Value = double.Parse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture), IsClickable = true });
             }
 
             return list;
@@ -765,18 +949,41 @@ namespace PhasOverlay
         {
             _masterGhostList = new List<GhostData>();
 
+            GhostFileDto? file = null;
             try
             {
-                var file = JsonSerializer.Deserialize<GhostFileDto>(GhostDataService.GetGhostJson(), GhostDataService.Json);
+                file = JsonSerializer.Deserialize<GhostFileDto>(GhostDataService.GetGhostJson(), GhostDataService.Json);
                 if (file?.Ghosts != null)
                 {
                     foreach (var dto in file.Ghosts)
                         _masterGhostList.Add(MapGhost(dto));
                 }
             }
-            catch { }
+            catch (Exception ex) { AppLog.Error($"Loading ghost data failed after {_masterGhostList.Count} ghosts", ex); }
 
-            GhostItemsControl.ItemsSource = _masterGhostList;
+            LoadChecks(file);
+
+            _tapProfiles = null;
+            _tapRun = null;
+
+            GhostItemsControl.ItemsSource = _ghostView;
+            SyncGhostView(_masterGhostList);
+        }
+
+        // A ghost middle-clicked off the list. Shared in a room like a rule out; the engine and the evidence locks never see it.
+        public const int HiddenCard = 3;
+
+        private void SyncGhostView(List<GhostData> target)
+        {
+            if (_ghostView.Count != _masterGhostList.Count || !_ghostView.SequenceEqual(_masterGhostList))
+            {
+                _ghostView.Clear();
+                foreach (var ghost in _masterGhostList) _ghostView.Add(ghost);
+            }
+
+            var keep = new HashSet<GhostData>(target);
+            foreach (var ghost in _ghostView)
+                ghost.CardVisibility = keep.Contains(ghost) && ghost.CardState != HiddenCard ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private GhostData MapGhost(GhostDto dto)
@@ -789,6 +996,7 @@ namespace PhasOverlay
                 Name = dto.Name,
                 ShortFact = dto.ShortFact,
                 Speeds = ParseSpeeds(dto.Speed),
+                SpeedText = dto.Speed ?? string.Empty,
                 Sanity = dto.Sanity,
                 Tell = dto.Tell,
                 LosSpeedup = string.IsNullOrEmpty(dto.LosSpeedup) ? "Yes" : dto.LosSpeedup,
@@ -831,12 +1039,11 @@ namespace PhasOverlay
         }
 
         /// <summary>
-        /// Shows the banner when remote data declares a schema this build can't read. The data
-        /// itself still works (last good copy), so this explains the staleness rather than an
-        /// apparently broken tracker.
+        /// Shown when remote data declares a schema this build can't read. The last good copy stays in use.
         /// </summary>
         private void RefreshStaleDataNotice()
         {
+#if !PORTABLE
             bool ghosts = GhostDataService.DataTooNew;
             bool weekly = WeeklyDataService.DataTooNew;
             if (!ghosts && !weekly)
@@ -852,53 +1059,63 @@ namespace PhasOverlay
             StaleDataText.Text = $"{what} needs a newer version of PhasOverlay. "
                                + "You're still seeing the last version this build can read.";
             StaleDataBar.Visibility = Visibility.Visible;
+#endif
         }
 
         private void StaleData_Click(object sender, RoutedEventArgs e)
         {
+#if !PORTABLE
             try
             {
                 System.Diagnostics.Process.Start(
                     new System.Diagnostics.ProcessStartInfo(UpdateService.DefaultReleasesUrl) { UseShellExecute = true });
             }
             catch { }
+#endif
         }
 
-        public void SetHighlightedSpeed(double tappedSpeed)
+        private List<TapSpeedProfile>? _tapProfiles;
+        private TapSpeedRun? _tapRun;
+        private DateTime _tapRunStart;
+
+        /// <summary>Feeds one speed tap to the tap judge and marks which ghosts can still be moving like that.</summary>
+        public void RecordSpeedTap(DateTime at, double multiplier, bool bloodMoon)
         {
+            _tapProfiles ??= _masterGhostList.Select(g => TapSpeed.BuildProfile(g.Name, g.SpeedText, g.LosSpeedup)).ToList();
+            // Times from the start of the run: a whole clock time in milliseconds is too large a double
+            // to keep gaps exact.
+            if (_tapRun?.LastTap is double last && ((at - _tapRunStart).TotalMilliseconds - last) / 1000 > TapSpeed.TapGapSeconds(multiplier, bloodMoon)) _tapRun = null;
+            if (_tapRun == null)
+            {
+                _tapRun = new TapSpeedRun(_tapProfiles);
+                _tapRunStart = at;
+            }
+            _tapRun.Tap((at - _tapRunStart).TotalMilliseconds, multiplier, bloodMoon, false);
+            ApplySpeedFits();
+            PushPossibleGhostsToOverlay();
+        }
+
+        // When nothing but The Mimic fits, the taps most likely started mid-chase; the ghosts whose
+        // line-of-sight range covers the reading are offered instead, marked as such.
+        private void ApplySpeedFits()
+        {
+            bool judged = _tapRun != null && _tapRun.Readings.Count > 0;
+            HashSet<string>? mid = null;
+            if (judged && _masterGhostList.All(g => _tapRun!.Fit(g.Name) is SpeedFit.Out or SpeedFit.Any))
+                mid = _tapRun!.MidChase();
             foreach (var ghost in _masterGhostList)
             {
-                bool matches = false;
-
-                foreach (var spd in ghost.Speeds)
-                {
-                    if (spd.Display == "Varies")
-                    {
-                        matches = true;
-                        break;
-                    }
-
-                    if (spd.IsClickable)
-                    {
-                        if (Math.Abs(spd.Value - tappedSpeed) <= 0.15)
-                        {
-                            matches = true;
-                            break;
-                        }
-                    }
-                }
-
-                ghost.IsSpeedHighlighted = matches;
+                var fit = judged ? _tapRun!.Fit(ghost.Name) : SpeedFit.All;
+                if (mid != null && fit == SpeedFit.Out && mid.Contains(ghost.Name)) fit = SpeedFit.MidChase;
+                ghost.SpeedFit = fit;
+                ghost.IsSpeedHighlighted = fit is SpeedFit.Walk or SpeedFit.Los or SpeedFit.Any or SpeedFit.MidChase;
             }
-            PushPossibleGhostsToOverlay();
         }
 
         public void ClearSpeedHighlight()
         {
-            foreach (var ghost in _masterGhostList)
-            {
-                ghost.IsSpeedHighlighted = false;
-            }
+            _tapRun = null;
+            ApplySpeedFits();
             PushPossibleGhostsToOverlay();
         }
 
@@ -908,9 +1125,7 @@ namespace PhasOverlay
             {
                 e.Handled = true;
                 if (!cb.IsEnabled) return;
-                if (_tutorialMode
-                    && !(_tutorialStep == EvidenceTutorialStep.ConfirmEvidence && cb == ChkEmf)
-                    && !(_tutorialStep == EvidenceTutorialStep.RuleOutEvidence && cb == ChkDots))
+                if (_tutorialMode && !(_tutorialStep == EvidenceTutorialStep.ConfirmEvidence && cb == ChkEmf))
                 {
                     return;
                 }
@@ -928,37 +1143,69 @@ namespace PhasOverlay
                 {
                     AdvanceTutorial();
                 }
-                else if (_tutorialMode && _tutorialStep == EvidenceTutorialStep.RuleOutEvidence && cb == ChkDots)
-                {
-                    if (cb.IsChecked == false) AdvanceTutorial();
-                    else ShowTutorialStep();
-                }
             }
         }
 
-        private void EvCount_Click(object sender, RoutedEventArgs e)
+        /// <summary>Right-click rules an evidence out, or clears it when it is already ruled out.</summary>
+        private void Evidence_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
         {
-            if (sender is ToggleButton clicked && clicked.IsChecked == true)
+            if (sender is not CheckBox cb) return;
+            e.Handled = true;
+            if (!cb.IsEnabled) return;
+            bool tutorialRuleOut = _tutorialMode && _tutorialStep == EvidenceTutorialStep.RuleOutEvidence && cb == ChkDots;
+            if (_tutorialMode && !tutorialRuleOut) return;
+
+            bool? next = cb.IsChecked == false ? null : false;
+            if (LinkOwnsEvidence(cb, next == false ? 2 : 0)) return;
+
+            cb.IsChecked = next;
+            ApplyFilteringEngine();
+
+            if (tutorialRuleOut)
             {
-                if (clicked != TglEv0) TglEv0.IsChecked = false;
-                if (clicked != TglEv1) TglEv1.IsChecked = false;
-                if (clicked != TglEv2) TglEv2.IsChecked = false;
-                if (clicked != TglEv3) TglEv3.IsChecked = false;
-
-                int requested = clicked == TglEv0 ? 0 : clicked == TglEv1 ? 1 : clicked == TglEv2 ? 2 : 3;
-
-                if (LinkOwnsEvidenceGiven(requested))
-                {
-                    SyncEvidencePills();
-                    return;
-                }
-
-                _evidenceGivenLimit = requested;
-                _main.EvidenceLimit = _evidenceGivenLimit;
-                SaveEvidenceLimitToSettings();
-
-                ApplyFilteringEngine();
+                if (cb.IsChecked == false) AdvanceTutorial();
+                else ShowTutorialStep();
             }
+        }
+
+        private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.Escape || _tutorialMode) return;
+            if (CtxDifficulty.IsDropDownOpen || CtxMap.IsDropDownOpen || CtxHunt.IsDropDownOpen || CtxSpeed.IsDropDownOpen) return;
+
+            if (_naming) EndNaming();
+            else if (LinkConfirmOverlay.Visibility == Visibility.Visible) CloseConfirm(false);
+            else if (LinkOverlay.Visibility == Visibility.Visible) LinkClose_Click(this, new RoutedEventArgs());
+            else if (GhostModalOverlay.Visibility == Visibility.Visible) CloseGhostModal();
+            else return;
+            e.Handled = true;
+        }
+
+        private void CtxEvidenceGiven_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (_loadingMatch || _main == null || CtxEvidenceGiven.SelectedIndex < 0) return;
+
+            int requested = CtxEvidenceGiven.SelectedIndex;
+            if (requested == _evidenceGivenLimit) return;
+
+            if (LinkOwnsEvidenceGiven(requested))
+            {
+                SyncEvidenceGiven();
+                return;
+            }
+
+            _evidenceGivenLimit = requested;
+            _main.EvidenceLimit = _evidenceGivenLimit;
+            if (!_tutorialMode)
+            {
+                SaveEvidenceLimitToSettings();
+                if (OnCustom) Customs.Use(Customs.Selected, _main.CurrentCustomValues);
+            }
+
+            ApplyFilteringEngine();
+            RefreshSaveDifficulty();
+
+            if (_tutorialMode && _tutorialStep == EvidenceTutorialStep.ZeroSetEvidence && requested == 0) AdvanceTutorial();
         }
 
 
@@ -966,30 +1213,9 @@ namespace PhasOverlay
         {
             try
             {
-                string configPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PhasOverlay", "settings.txt");
-                if (System.IO.File.Exists(configPath))
-                {
-                    var lines = new List<string>(System.IO.File.ReadAllLines(configPath));
-                    bool found = false;
-                    for (int i = 0; i < lines.Count; i++)
-                    {
-                        if (lines[i].StartsWith("EvidenceLimit="))
-                        {
-                            lines[i] = $"EvidenceLimit={_evidenceGivenLimit}";
-                            found = true;
-                            break;
-                        }
-                    }
-                    if (!found)
-                    {
-                        int insertIdx = lines.IndexOf("[Game Settings]") + 1;
-                        if (insertIdx > 0) lines.Insert(insertIdx, $"EvidenceLimit={_evidenceGivenLimit}");
-                    }
-
-                    System.IO.File.WriteAllLines(configPath, lines);
-                }
+                SettingsFile.Update(new Dictionary<string, string> { ["EvidenceLimit"] = _evidenceGivenLimit.ToString() });
             }
-            catch { }
+            catch (Exception ex) { AppLog.Warn("Saving Evidence Given failed", ex); }
         }
 
         private struct FilterCriteria
@@ -999,9 +1225,8 @@ namespace PhasOverlay
         }
 
         /// <summary>
-        /// Whether one ghost survives the current evidence, speed and hunt filters. Extracted so
-        /// the "could this evidence still happen" test runs the exact same rules as the real
-        /// filter, including the Mimic's fake orb and the forced-evidence handling below 3.
+        /// Also used by AnyGhostPossibleWith, so the impossible-evidence test runs the same rules as the
+        /// filter, the Mimic's fake orb and forced evidence included.
         /// </summary>
         private bool GhostPassesFilters(GhostData ghost, List<string> confirmed, List<string> ruledOut, FilterCriteria f)
         {
@@ -1029,30 +1254,31 @@ namespace PhasOverlay
             }
             if (actualCountForGhost > _evidenceGivenLimit) return false;
 
+            if (RuledOutByChecks(ghost)) return false;
+
             if (_evidenceGivenLimit > 0 && _evidenceGivenLimit < 3 && !string.IsNullOrEmpty(ghost.ForcedEvidence) && ghost.Name != "The Mimic")
             {
                 if (actualCountForGhost >= _evidenceGivenLimit && !confirmed.Contains(ghost.ForcedEvidence)) return false;
             }
 
+            // Every picked speed was observed, so the ghost must be able to do all of them.
             if (f.Speed)
             {
-                bool speedMatch = false;
-                if (f.Slow && ghost.CanBeSlow) speedMatch = true;
-                if (f.Normal && ghost.CanBeNormal) speedMatch = true;
-                if (f.Fast && ghost.CanBeFast) speedMatch = true;
-
-                if (!speedMatch) return false;
+                if (f.Slow && !ghost.CanBeSlow) return false;
+                if (f.Normal && !ghost.CanBeNormal) return false;
+                if (f.Fast && !ghost.CanBeFast) return false;
             }
 
+            // A hunt at some sanity is possible for any ghost whose threshold is at or above it, so bands are cumulative.
             if (f.Hunt)
             {
-                bool huntMatch = false;
-                if (f.HuntVeryEarly && ghost.CanHuntVeryEarly) huntMatch = true;
-                if (f.HuntEarly && ghost.CanHuntEarly) huntMatch = true;
-                if (f.HuntNormal && ghost.CanHuntNormal) huntMatch = true;
-                if (f.HuntLate && ghost.CanHuntLate) huntMatch = true;
+                bool veryEarly = ghost.CanHuntVeryEarly;
+                bool early = veryEarly || ghost.CanHuntEarly;
+                bool normal = early || ghost.CanHuntNormal;
 
-                if (!huntMatch) return false;
+                if (f.HuntVeryEarly && !veryEarly) return false;
+                if (f.HuntEarly && !early) return false;
+                if (f.HuntNormal && !normal) return false;
             }
 
             return true;
@@ -1070,9 +1296,7 @@ namespace PhasOverlay
             return false;
         }
 
-        // Evidence the engine ruled out on the user's behalf. Tracked so it can be undone the
-        // moment the combination that made it impossible changes, without clearing a real
-        // user-set rule-out.
+        // Ruled out by the engine, kept apart so undoing them never clears a rule-out the user set.
         private readonly HashSet<CheckBox> _autoRuledOut = new();
 
         private void ApplyFilteringEngine()
@@ -1091,12 +1315,12 @@ namespace PhasOverlay
             {
                 if (cb.IsChecked == true)
                 {
-                    confirmed.Add(cb.Content.ToString());
+                    confirmed.Add(cb.Content.ToString()!);
                     confirmedBoxes.Add(cb);
                 }
                 else if (cb.IsChecked == false)
                 {
-                    ruledOut.Add(cb.Content.ToString());
+                    ruledOut.Add(cb.Content.ToString()!);
                 }
             }
 
@@ -1148,7 +1372,7 @@ namespace PhasOverlay
                 ghost.VisibleLineLimit = dynamicLineLimit;
             }
 
-            GhostItemsControl.ItemsSource = visibleGhosts;
+            SyncGhostView(visibleGhosts);
 
             int limit = _evidenceGivenLimit;
             int currentTotal = confirmed.Count;
@@ -1199,32 +1423,26 @@ namespace PhasOverlay
             }
 
             _visibleGhosts = visibleGhosts;
+            RefreshZeroEvidenceMode();
             _main?.SyncEvidenceUI();
             PushPossibleGhostsToOverlay();
         }
 
-        // Header-badge colours: muted for "still narrowing", accent when down to one ghost
-        // (effectively identified), danger when the evidence combination matches nothing.
-        private static readonly Brush CountMutedBrush = FreezeBrush("#FFAAAAAA");
-        private static readonly Brush CountAccentBrush = FreezeBrush("#FFB455FF");
-        private static readonly Brush CountDangerBrush = FreezeBrush("#FFFF5555");
-        private static Brush FreezeBrush(string hex)
-        {
-            Brush b = (Brush)new BrushConverter().ConvertFromString(hex);
-            b.Freeze();
-            return b;
-        }
+        private static Brush CountAccentBrush => ThemeService.Resource("G_headline_FFB455FF");
+        private static Brush CountDangerBrush => ThemeService.Brush("#FFFF5555");
 
         /// <summary>
-        /// Feeds the overlay's POSSIBLE GHOSTS panel and refreshes the header count. Ghosts the
-        /// user has manually ruled out (CardState 2) are dropped here rather than in the filtering
-        /// engine, so the tracker's own list keeps showing them struck through. That card is how
-        /// you un-rule them out.
+        /// Manually ruled out ghosts are dropped here rather than in the filtering engine, so the
+        /// tracker keeps the struck through card that un-rules them.
         /// </summary>
         private void PushPossibleGhostsToOverlay()
         {
-            var possible = _visibleGhosts.Where(g => g.CardState != 2).ToList();
+            var possible = _visibleGhosts.Where(g => g.CardState is not (2 or HiddenCard)).ToList();
             UpdateGhostCount(possible.Count);
+            int hidden = _masterGhostList.Count(g => g.CardState == HiddenCard);
+            BtnShowHidden.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
+            BtnShowHidden.Content = $"SHOW {hidden} HIDDEN";
+            NoMatchText.Visibility = _visibleGhosts.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             _main?.UpdatePossibleGhostsUI(possible);
         }
 
@@ -1235,76 +1453,69 @@ namespace PhasOverlay
             return 2; // 100%
         }
 
-        // Suppresses the change handler while we programmatically load the match combos.
         private bool _loadingMatch = false;
 
-        /// <summary>Mirrors the match-setup combos + evidence pills from MainWindow's values.</summary>
         public void SyncMatchControls()
         {
             if (CtxDifficulty == null || _main == null) return;
 
             _loadingMatch = true;
-            CtxDifficulty.SelectedIndex = Math.Clamp(_main.DifficultyIndex, 0, MainWindow.DiffCustom);
+            ShowDifficulty();
             CtxMap.SelectedIndex = Math.Clamp(_main.MapSizeIndex, 0, 2);
             CtxSpeed.SelectedIndex = SpeedMultToIndex(_main.SpeedMultiplierSetting);
 
             bool custom = _main.DifficultyIndex == MainWindow.DiffCustom;
             bool weekly = _main.DifficultyIndex == MainWindow.DiffWeekly;
 
-            // Hunt tier: editable only on Custom; otherwise it shows the derived/weekly tier.
             CtxHunt.IsEnabled = custom;
             CtxHunt.SelectedIndex = _main.ResolveHuntTier();
 
-            // Ghost speed: editable only on Custom (presets + weekly are fixed).
             CtxSpeed.IsEnabled = custom;
-            CtxSpeed.Opacity = custom ? 1.0 : 0.5;
-            if (!custom && !weekly) CtxSpeed.SelectedIndex = 2; // presets -> 100%
+            if (!custom && !weekly) CtxSpeed.SelectedIndex = 2;
 
-            // Map size: locked only on Weekly (a fixed challenge map).
             CtxMap.IsEnabled = !weekly;
-            CtxMap.Opacity = weekly ? 0.5 : 1.0;
             _loadingMatch = false;
 
             int prevLimit = _evidenceGivenLimit;
             _evidenceGivenLimit = _main.EvidenceLimit;
-            SyncEvidencePills();
+            SyncEvidenceGiven();
             if (_evidenceGivenLimit != prevLimit) ApplyFilteringEngine();
+            RefreshSaveDifficulty();
             if (_tutorialMode) ShowTutorialStep();
         }
 
-        /// <summary>Reflects the evidence-given limit into the pills, and locks them on Weekly.</summary>
-        private void SyncEvidencePills()
+        /// <summary>Reflects the evidence-given limit into its dropdown. Only Custom leaves it editable:
+        /// presets and the Weekly decide how much evidence the game gives.</summary>
+        private void SyncEvidenceGiven()
         {
-            TglEv0.IsChecked = _evidenceGivenLimit == 0;
-            TglEv1.IsChecked = _evidenceGivenLimit == 1;
-            TglEv2.IsChecked = _evidenceGivenLimit == 2;
-            TglEv3.IsChecked = _evidenceGivenLimit == 3;
-
-            bool weekly = _main.DifficultyIndex == MainWindow.DiffWeekly;
-            TglEv0.IsEnabled = !weekly;
-            TglEv1.IsEnabled = !weekly;
-            TglEv2.IsEnabled = !weekly;
-            TglEv3.IsEnabled = !weekly;
+            bool wasLoading = _loadingMatch;
+            _loadingMatch = true;
+            CtxEvidenceGiven.SelectedIndex = Math.Clamp(_evidenceGivenLimit, 0, 3);
+            _loadingMatch = wasLoading;
+            CtxEvidenceGiven.IsEnabled = _main.DifficultyIndex == MainWindow.DiffCustom;
         }
 
-        /// <summary>Shows/hides the match-setup bar. Collapsed by default so it costs no space.</summary>
-        private void MatchToggle_Changed(object sender, RoutedEventArgs e)
-        {
-            if (MatchBar == null) return;
-            MatchBar.Visibility = BtnMatchSetup.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
-
-            if (_tutorialMode && _tutorialStep == EvidenceTutorialStep.OpenSettings
-                && BtnMatchSetup.IsChecked == true)
-            {
-                AdvanceTutorial();
-            }
-        }
-
-        /// <summary>Applies an edit from the match-setup combos live and persists it.</summary>
         private void CtxMatch_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (_loadingMatch || _main == null) return;
-            if (LinkOwnsMatchSettings()) return;
+
+            var pickedSaved = PickedSaved;
+            CustomValues? picked = null;
+            if (sender == CtxDifficulty && !_tutorialMode)
+            {
+                if (OnCustom) Customs.RememberIfUnknown(_main.CurrentCustomValues);
+                if (PickedDifficulty == MainWindow.DiffCustom) picked = pickedSaved != null ? pickedSaved.Values : Customs.Last;
+            }
+            if (picked != null)
+            {
+                _loadingMatch = true;
+                CtxHunt.SelectedIndex = picked.Hunt;
+                CtxSpeed.SelectedIndex = picked.Speed;
+                _loadingMatch = false;
+            }
+            if (LinkOwnsMatchSettings(picked)) return;
+
+            if (!_tutorialMode && PickedDifficulty != MainWindow.DiffCustom) Customs.Leave();
 
             if (CtxDifficulty.SelectedIndex == MainWindow.DiffWeekly)
             {
@@ -1322,19 +1533,20 @@ namespace PhasOverlay
             }
 
             _main.ActiveWeekly = null;
-            _main.DifficultyIndex = CtxDifficulty.SelectedIndex >= 0 ? CtxDifficulty.SelectedIndex : 1;
+            _main.DifficultyIndex = PickedDifficulty >= 0 ? PickedDifficulty : 1;
             _main.MapSizeIndex = CtxMap.SelectedIndex >= 0 ? CtxMap.SelectedIndex : 0;
 
-            // Reaching here means the selection is not Weekly, so release the Weekly-only locks.
+            int prevLimit = _evidenceGivenLimit;
+            _main.ApplyPresetEvidence();
+            if (picked != null) _main.EvidenceLimit = picked.Evidence;
+            _evidenceGivenLimit = _main.EvidenceLimit;
+
             CtxMap.IsEnabled = true;
-            CtxMap.Opacity = 1.0;
-            SyncEvidencePills();
+            SyncEvidenceGiven();
 
             bool custom = _main.DifficultyIndex == MainWindow.DiffCustom;
 
-            // Presets are locked to 100% ghost speed; snap back if we just left Custom.
             CtxSpeed.IsEnabled = custom;
-            CtxSpeed.Opacity = custom ? 1.0 : 0.5;
             if (!custom && CtxSpeed.SelectedIndex != 2)
             {
                 _loadingMatch = true;
@@ -1348,7 +1560,6 @@ namespace PhasOverlay
 
             _main.RecomputeHuntDuration();
 
-            // For preset difficulties the Hunt tier is derived, so reflect it back into the combo.
             if (!custom)
             {
                 _loadingMatch = true;
@@ -1356,27 +1567,29 @@ namespace PhasOverlay
                 _loadingMatch = false;
             }
 
-            if (_tutorialMode && _tutorialStep == EvidenceTutorialStep.ChangeMap
-                && sender == CtxMap && CtxMap.SelectedIndex != _tutorialMapBeforeChange)
-            {
-                BtnMatchSetup.IsChecked = false;
-                AdvanceTutorial();
-            }
-            else if (!_tutorialMode)
+            if (_evidenceGivenLimit != prevLimit) ApplyFilteringEngine();
+
+            if (!_tutorialMode)
             {
                 SaveMatchSettings();
+                if (custom) Customs.Use(pickedSaved, _main.CurrentCustomValues);
+                RefreshSaveDifficulty();
+            }
+            else if ((_tutorialStep == EvidenceTutorialStep.GameSettings && CtxDifficulty.SelectedIndex == TutorialDifficultyNightmare)
+                     || (_tutorialStep == EvidenceTutorialStep.ZeroPickCustom && CtxDifficulty.SelectedIndex == MainWindow.DiffCustom))
+            {
+                AdvanceTutorial();
+            }
+            else
+            {
+                ShowTutorialStep();
             }
         }
 
-        /// <summary>Writes the match-setup keys back to settings.txt so edits round-trip.</summary>
         private void SaveMatchSettings()
         {
             try
             {
-                string configPath = System.IO.Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PhasOverlay", "settings.txt");
-                if (!System.IO.File.Exists(configPath)) return;
-
                 var updates = new Dictionary<string, string>
                 {
                     // Required: without it a tracker-selected Weekly (Difficulty=5) mis-migrates to Custom.
@@ -1389,53 +1602,19 @@ namespace PhasOverlay
                     ["EvidenceLimit"] = _main.EvidenceLimit.ToString(),
                 };
 
-                lock (MainWindow.SettingsFileGate)
-                {
-                    var lines = new List<string>(System.IO.File.ReadAllLines(configPath));
-                    foreach (var kv in updates)
-                    {
-                        bool found = false;
-                        for (int i = 0; i < lines.Count; i++)
-                        {
-                            if (lines[i].StartsWith(kv.Key + "="))
-                            {
-                                lines[i] = $"{kv.Key}={kv.Value}";
-                                found = true;
-                                break;
-                            }
-                        }
-                        if (!found)
-                        {
-                            int insertIdx = lines.IndexOf("[Game Settings]") + 1;
-                            if (insertIdx > 0) lines.Insert(insertIdx, $"{kv.Key}={kv.Value}");
-                        }
-                    }
-                    System.IO.File.WriteAllLines(configPath, lines);
-                }
+                SettingsFile.Update(updates);
             }
-            catch { }
+            catch (Exception ex) { AppLog.Warn("Saving the game settings failed", ex); }
         }
 
-        /// <summary>Updates the "N possible" badge next to the Ghosts header.</summary>
         private void UpdateGhostCount(int count)
         {
             if (GhostCountText == null) return;
 
-            if (count == 0)
-            {
-                GhostCountText.Text = "no matches";
-                GhostCountText.Foreground = CountDangerBrush;
-            }
-            else if (count == 1)
-            {
-                GhostCountText.Text = "1 possible";
-                GhostCountText.Foreground = CountAccentBrush;
-            }
-            else
-            {
-                GhostCountText.Text = $"{count} possible";
-                GhostCountText.Foreground = CountMutedBrush;
-            }
+            GhostCountText.Text = count.ToString();
+            GhostCountText.Foreground = count == 0 ? CountDangerBrush : CountAccentBrush;
+            System.Windows.Automation.AutomationProperties.SetName(GhostCountText,
+                count == 0 ? "No possible ghosts" : count == 1 ? "1 possible ghost" : $"{count} possible ghosts");
         }
 
         private void GhostCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -1465,6 +1644,74 @@ namespace PhasOverlay
                 ghost.CardState = nextState;
 
                 // Ruling a ghost out (or back in) changes what the overlay should list.
+                PushPossibleGhostsToOverlay();
+            }
+        }
+
+        /// <summary>Middle-click takes a ghost off the list entirely, for a shorter list mid-hunt. A button that is never pressed by
+        /// accident, unlike right-click's rule out. SHOW HIDDEN or Reset Tracker brings them back.</summary>
+        private void GhostCard_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Middle) return;
+            e.Handled = true;
+            if (sender is not FrameworkElement element || element.DataContext is not GhostData ghost) return;
+            if (_tutorialMode)
+            {
+                if (_tutorialStep != EvidenceTutorialStep.HideGhost || ghost.Name != _tutorialHideName) return;
+                _tutorialHideName = "";
+                HideGhost(ghost.Name);
+                ClearTutorialTarget();
+                AdvanceAfterHide();
+                return;
+            }
+            HideGhost(ghost.Name);
+        }
+
+        // A beat to see the ghost go and SHOW HIDDEN appear, since the next tutorial may start by resetting the tracker.
+        private async void AdvanceAfterHide()
+        {
+            int run = _tutorialRun;
+            await Task.Delay(1200);
+            if (_tutorialMode && _tutorialRun == run && _tutorialStep == EvidenceTutorialStep.HideGhost) AdvanceTutorial();
+        }
+
+        public void HideGhost(string name)
+        {
+            var ghost = _masterGhostList.Find(g => g.Name == name);
+            if (ghost == null || ghost.CardState == HiddenCard || LinkOwnsCard(name, HiddenCard)) return;
+            ghost.CardState = HiddenCard;
+            SyncGhostView(_visibleGhosts);
+            PushPossibleGhostsToOverlay();
+        }
+
+        private void ShowHidden_Click(object sender, RoutedEventArgs e) => ShowHiddenGhosts();
+
+        public void ShowHiddenGhosts()
+        {
+            bool changed = false;
+            foreach (var ghost in _masterGhostList.Where(g => g.CardState == HiddenCard))
+            {
+                if (LinkOwnsCard(ghost.Name, 0)) continue;
+                ghost.CardState = 0;
+                changed = true;
+            }
+            if (!changed) return;
+            SyncGhostView(_visibleGhosts);
+            PushPossibleGhostsToOverlay();
+        }
+
+        /// <summary>Right-click rules a ghost out, or brings it back when it is already ruled out.</summary>
+        private void GhostCard_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+            if (_tutorialMode) return;
+
+            if (sender is FrameworkElement element && element.DataContext is GhostData ghost)
+            {
+                int nextState = ghost.CardState == 2 ? 0 : 2;
+                if (LinkOwnsCard(ghost.Name, nextState)) return;
+
+                ghost.CardState = nextState;
                 PushPossibleGhostsToOverlay();
             }
         }
@@ -1516,11 +1763,9 @@ namespace PhasOverlay
                 }
             }
 
-            var visibleGhosts = GhostItemsControl.ItemsSource as List<GhostData>;
+            var visibleGhosts = _visibleGhosts.ToList();
 
-            // Build the modal's mark/rule-out tells from the ghost's JSON data. A tell can
-            // depend on whether another ghost is still a live possibility (e.g. Gallu's salt
-            // tell reads differently once Wraith is ruled out) via ConditionGhost.
+            // A tell can read differently while its ConditionGhost is still possible.
             var behaviors = new List<BehaviorItem>();
             foreach (var b in ghost.Behaviors)
             {
@@ -1591,7 +1836,7 @@ namespace PhasOverlay
                         return;
                     }
 
-                    if (item.ActionType == 1) // Mark
+                    if (item.ActionType == 1)
                     {
                         foreach (var g in _masterGhostList)
                         {
@@ -1603,7 +1848,7 @@ namespace PhasOverlay
                         targetGhost.CardState = 1;
                         CloseGhostModal();
                     }
-                    else if (item.ActionType == 2) // Rule out
+                    else if (item.ActionType == 2)
                     {
                         targetGhost.CardState = 2;
                         CloseGhostModal();
@@ -1646,7 +1891,7 @@ namespace PhasOverlay
             GhostModalOverlay.BeginAnimation(OpacityProperty, null);
             GhostModalContent.RenderTransform = new System.Windows.Media.TranslateTransform(0, 40);
 
-            if (_tutorialMode && _tutorialStep == EvidenceTutorialStep.CloseGhost)
+            if (_tutorialMode && !_tutorialSkipping && _tutorialStep == EvidenceTutorialStep.CloseGhost)
             {
                 AdvanceTutorial();
             }
@@ -1714,16 +1959,14 @@ namespace PhasOverlay
         }
 
         /// <summary>
-        /// Footstep interval (ms) for a given speed, matched to the tybayn phasmo cheat sheet's
-        /// metronome: it uses BPM = 60 / (1/speed - 0.075), i.e. interval = 1000/speed - 75 ms.
-        /// The -75 ms offset is what our old plain 850/speed lacked. Without it the cadence was
-        /// slightly fast below 2.0 m/s and increasingly slow above it (noticeable at 3.0).
+        /// The tybayn cheat sheet's metronome, BPM = 60 / (1/speed - 0.075). Without the -75 ms offset the
+        /// cadence is fast below 2.0 m/s and slow above it. RecordSpeedTap is its inverse; change both together.
         /// </summary>
         private static double FootstepIntervalMs(double speed)
         {
             if (speed < 0.1) speed = 0.1;
             double ms = (1000.0 / speed) - 75.0;
-            return ms < 60.0 ? 60.0 : ms;   // floor guards against absurdly high speeds
+            return ms < 60.0 ? 60.0 : ms;
         }
 
         private void StartHighPrecisionMetronome(double speed)
@@ -1742,13 +1985,12 @@ namespace PhasOverlay
             {
                 try
                 {
-                    // PeriodicTimer keeps a drift-free schedule; the actual play call must run on
-                    // the UI thread that opened the MCI aliases. MCI devices are thread-affine, so
-                    // playing from another thread is silently ignored.
+                    // MCI is thread-affine: a play call off the UI thread that opened the aliases is
+                    // silently ignored.
                     using var timer = new PeriodicTimer(interval);
                     while (await timer.WaitForNextTickAsync(token))
                     {
-                        Dispatcher.InvokeAsync(() =>
+                        _ = Dispatcher.InvokeAsync(() =>
                         {
                             if (!token.IsCancellationRequested)
                             {
@@ -1784,8 +2026,6 @@ namespace PhasOverlay
             }
         }
 
-        // Walks the endpoint dot along the curve while footsteps accelerate to match.
-
         private bool _rampPlaying = false;
         private CancellationTokenSource? _rampCancel;
         private System.Diagnostics.Stopwatch? _rampWatch;
@@ -1801,7 +2041,7 @@ namespace PhasOverlay
         {
             if (GraphCanvas.ActualWidth <= 0 || GraphCanvas.ActualHeight <= 0) return;
 
-            StopFootstepPlayback();   // don't overlap with the constant-speed preview
+            StopFootstepPlayback();
             EnsureFootstepAliases();
 
             _rampPlaying = true;
@@ -1835,11 +2075,8 @@ namespace PhasOverlay
 
         private async Task RampFootstepsAsync(System.Diagnostics.Stopwatch watch, CancellationToken token)
         {
-            // Absolute schedule: accumulate each step's target time and sleep only the remainder,
-            // so the ~10ms MCI cost and timer overshoot can't compound into a slow cadence (the
-            // old "fire-then-sleep" pattern measured ~5% slow at 3.0 m/s; this measures ~0%). The
-            // scheduling runs here on a background thread, but the play call is marshalled to the
-            // UI thread that opened the MCI aliases (MCI is thread-affine).
+            // Absolute schedule: sleeping a full interval after each step adds the ~10 ms MCI cost every time,
+            // about 5% slow at 3.0 m/s. The play call must run on the UI thread, since MCI is thread-affine.
             double nextAtMs = 0;
             try
             {
@@ -1848,7 +2085,7 @@ namespace PhasOverlay
                     double elapsedSec = watch.Elapsed.TotalSeconds;
                     if (elapsedSec >= _graphMaxTime) break;
 
-                    Dispatcher.InvokeAsync(() =>
+                    _ = Dispatcher.InvokeAsync(() =>
                     {
                         if (!token.IsCancellationRequested)
                         {
@@ -1858,7 +2095,7 @@ namespace PhasOverlay
 
                     double speed = CalculateSpeedAtTime(elapsedSec);
 
-                    nextAtMs += FootstepIntervalMs(speed);   // same cadence formula as the metronome
+                    nextAtMs += FootstepIntervalMs(speed);
                     double remainMs = nextAtMs - watch.Elapsed.TotalMilliseconds;
                     if (remainMs > 1)
                     {
@@ -1891,7 +2128,6 @@ namespace PhasOverlay
             RestoreEndPoint();
         }
 
-        /// <summary>Returns the dot to the end of the curve after (or instead of) a ramp.</summary>
         private void RestoreEndPoint()
         {
             if (SpeedCurve.Points.Count == 0) return;
@@ -1936,6 +2172,27 @@ namespace PhasOverlay
             ApplyFilteringEngine();
         }
 
+        private bool _hotkeyLesson;
+
+        /// <summary>The Evidence Hotkeys tutorial runs on a 3 evidence tracker whatever the match is set to. Nothing is saved.</summary>
+        public void BeginHotkeyLesson()
+        {
+            if (_tutorialMode || InLinkRoom) return;
+
+            _hotkeyLesson = true;
+            _evidenceGivenLimit = 3;
+            ResetTracker();
+        }
+
+        public void EndHotkeyLesson()
+        {
+            if (!_hotkeyLesson) return;
+
+            _hotkeyLesson = false;
+            _evidenceGivenLimit = _main.EvidenceLimit;
+            ApplyFilteringEngine();
+        }
+
         public void ResetTracker()
         {
             if (LinkOwnsReset())
@@ -1952,6 +2209,7 @@ namespace PhasOverlay
             TglSpeedSlow.IsChecked = false; TglSpeedNormal.IsChecked = false; TglSpeedFast.IsChecked = false;
 
             foreach (var ghost in _masterGhostList) ghost.CardState = 0;
+            _checkAnswers.Clear();
             ApplyFilteringEngine();
             StopFootstepPlayback();
             _main.ResetSpeedTap(false);
@@ -1962,7 +2220,7 @@ namespace PhasOverlay
             ResetTracker();
             if (_tutorialMode && _tutorialStep == EvidenceTutorialStep.ResetTracker)
             {
-                CompleteTutorial();
+                AdvanceTutorial();
             }
         }
         private void Close_Click(object sender, RoutedEventArgs e)
@@ -1984,12 +2242,8 @@ namespace PhasOverlay
             this.Hide();
         }
 
-        // ==========================================
-        //  LOS GRAPH LOGIC
-        // ==========================================
-
-        private double _graphMaxTime = 15.0; // Fixed X-axis
-        private double _graphMaxSpeed = 4.0; // Fixed Y-axis
+        private double _graphMaxTime = 15.0;
+        private double _graphMaxSpeed = 4.0;
         private double _currentBaseSpeed = 1.7;
         private double _currentMaxSpeed = 2.805;
         private double _currentTimeToMax = 13.0;

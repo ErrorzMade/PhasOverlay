@@ -29,12 +29,12 @@ namespace PhasOverlay
         [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
         [DllImport("user32.dll")] private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
 
-        private static readonly Brush AccentBrush = Frozen("#FFB455FF");
-        private static readonly Brush FloorOnText = Frozen("#FF151515");
-        private static readonly Brush FloorOffText = Frozen("#FF9A9AA2");
-        private static readonly Brush DotStroke = Frozen("#FF111112");
-        private static readonly Brush PowerFill = Frozen("#F20E2A18");
-        private static readonly Brush PowerGreen = Frozen("#FF4ADE80");
+        private static Brush AccentBrush => ThemeService.Brush("#FFB455FF");
+        private static Brush FloorOnText => ThemeService.Brush("#FF151515");
+        private static Brush FloorOffText => ThemeService.Brush("#FF9A9AA2");
+        private static Brush DotStroke => ThemeService.Brush("#FF111112");
+        private static Brush PowerFill => ThemeService.Brush("#F20E2A18");
+        private static Brush PowerGreen => ThemeService.Brush("#FF4ADE80");
         private static readonly Geometry Bolt = FrozenGeometry("M 6,0 L 0,7.6 L 3.6,7.6 L 2.4,14 L 9,6.2 L 5,6.2 Z");
 
         // One floor's photos only, since each decoded photo is several megabytes.
@@ -78,6 +78,8 @@ namespace PhasOverlay
 
             _hideGeneration++;
             _hidePending = false;
+            _hoverFrom = null;
+            _hoverArmed = false;
 
             (_map, _version, _floor) = current.Value;
             Render();
@@ -281,10 +283,23 @@ namespace PhasOverlay
             }
         }
 
+        // In game the cursor is hidden and parked under the crosshair, so a marker there would hold its photo open for the whole
+        // hold. Hover only wakes once a visible cursor has moved since the map appeared.
+        private const double HoverWakeDistance = 12;
+        private Point? _hoverFrom;
+        private bool _hoverArmed;
+
         /// <summary>Fed from the overlay's cursor poll, in screen pixels, since a click-through window gets no mouse events.</summary>
-        public void UpdateHover(int screenX, int screenY)
+        public void UpdateHover(int screenX, int screenY, bool cursorVisible)
         {
-            if (!IsVisible || _plan == null) { ClearHover(); return; }
+            if (!IsVisible || _plan == null || !cursorVisible) { ClearHover(); return; }
+            if (!_hoverArmed)
+            {
+                _hoverFrom ??= new Point(screenX, screenY);
+                double dx = screenX - _hoverFrom.Value.X, dy = screenY - _hoverFrom.Value.Y;
+                if (dx * dx + dy * dy < HoverWakeDistance * HoverWakeDistance) { ClearHover(); return; }
+                _hoverArmed = true;
+            }
 
             Point local;
             try { local = PointFromScreen(new Point(screenX, screenY)); }
@@ -362,12 +377,6 @@ namespace PhasOverlay
 
         private void PlanHost_SizeChanged(object sender, SizeChangedEventArgs e) => PositionMarkers();
 
-        private static Brush Frozen(string hex)
-        {
-            var b = (Brush)new BrushConverter().ConvertFromString(hex)!;
-            b.Freeze();
-            return b;
-        }
 
         private static Geometry FrozenGeometry(string data)
         {

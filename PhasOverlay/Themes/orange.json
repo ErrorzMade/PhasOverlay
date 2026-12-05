@@ -1,0 +1,15 @@
+{
+  "name": "Orange",
+  "group": "standard",
+  "colors": {
+    "accent": "#FF8A3D",
+    "background": "#15110E",
+    "panel": "#211B17",
+    "border": "#352B24",
+    "text": "#FFF4EA",
+    "textDim": "#ABA39B"
+  },
+  "gradients": {
+    "panelBackground": ["#FF15110E", "#FF15110E"]
+  }
+}

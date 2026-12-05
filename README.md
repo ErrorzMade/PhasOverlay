@@ -19,16 +19,21 @@
 
 ## Installation
 ### 1. Go to [Releases](https://github.com/ErrorzMade/PhasOverlay/releases/latest).
-### 2. Download the latest `.zip`.
-### 3. Unzip it anywhere.
-### 4. Run `PhasOverlay.exe`.
+### 2. Download `PhasOverlay-win-Setup.exe`.
+### 3. Run it. PhasOverlay installs, adds itself to the Start menu and opens.
 
-⚠ Windows may show a SmartScreen warning the first time you run PhasOverlay. This is due to the .exe not being signed. Click "More Info" > "Run Anyway". This is [normal](https://www.ssltrust.co.uk/learning/code-signing/unknown-publisher-warnings) for unsigned applications.
+When a new version comes out, PhasOverlay shows what changed and installs it with one click. Your settings and themes stay as they are.
+
+Prefer a portable copy? Download `PhasOverlay-win-Portable.zip`, unzip it anywhere and run `PhasOverlay.exe`.
+
+⚠ Windows may show a SmartScreen warning the first time you run the installer. This is due to the .exe not being signed. Click "More Info" > "Run Anyway". This is [normal](https://www.ssltrust.co.uk/learning/code-signing/unknown-publisher-warnings) for unsigned applications.
 
 ## Credits
 Some ghost information is sourced from the [Phasmophobia Cheat Sheet](https://tybayn.github.io/phasmo-cheat-sheet/).
 
-Possession icons by [Magnific](https://www.flaticon.com/authors/magnific), [smashingstocks](https://www.flaticon.com/authors/smashingstocks), [Mayor Icons](https://www.flaticon.com/authors/mayor-icons), [asol_studio](https://www.flaticon.com/authors/asol-studio), [Awicon](https://www.flaticon.com/authors/awicon), [POD Gladiator](https://www.flaticon.com/authors/pod-gladiator) and [Fantasyou](https://www.flaticon.com/authors/fantasyou) from [Flaticon](https://www.flaticon.com/).
+Solid possession icons by qzxotc.
+
+Tinted possession icons by [Magnific](https://www.flaticon.com/authors/magnific), [smashingstocks](https://www.flaticon.com/authors/smashingstocks), [Mayor Icons](https://www.flaticon.com/authors/mayor-icons), [asol_studio](https://www.flaticon.com/authors/asol-studio), [Awicon](https://www.flaticon.com/authors/awicon), [POD Gladiator](https://www.flaticon.com/authors/pod-gladiator) and [Fantasyou](https://www.flaticon.com/authors/fantasyou) from [Flaticon](https://www.flaticon.com/).
 
 Phasmophobia is the property of [Kinetic Games](https://www.kineticgames.co.uk/). PhasOverlay is an unofficial, fan-made tool. It is not affiliated with, endorsed by, or associated with Kinetic Games.
 

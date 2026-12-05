@@ -71,7 +71,6 @@ namespace PhasOverlay
     {
         public const string RemoteUrl = "https://raw.githubusercontent.com/ErrorzMade/PhasOverlay-data/main/weekly.json";
 
-        public static bool RemoteConfigured => !RemoteUrl.Contains("USERNAME");
 
         // See GhostDataService.MaxSupportedSchema. The two files version independently.
         public const int MaxSupportedSchema = 1;
@@ -101,7 +100,6 @@ namespace PhasOverlay
             bool revalidate = false,
             CancellationToken cancellationToken = default)
         {
-            if (!RemoteConfigured) return WeeklyUpdateResult.NetworkFailure;
 
             string remote;
             try

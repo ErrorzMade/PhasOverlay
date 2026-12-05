@@ -10,11 +10,15 @@ namespace PhasOverlay.Link
 {
     public static class LinkProtocol
     {
-        public const int Version = 2;
+        // 3 is 2 plus shared 0 evidence check answers; the Worker puts both in the same rooms.
+        public const int Version = 3;
+        public const int MaxChecks = 64;
         public const int RoomLimit = 8;
         public const int MaxIntentBytes = 4096;
         public const int MaxServerMessageBytes = 16384;
         public const int MaxCards = 64;
+        /// <summary>Card states: 0 none, 1 marked, 2 ruled out, 3 hidden. The Worker shows a hidden ghost to protocol 2 players as ruled out.</summary>
+        public const int HiddenCard = 3;
         public const int MaxPatchChanges = 8;
         public const int DifficultyWeekly = 5;
         public const int DifficultyCustom = 6;
@@ -55,6 +59,10 @@ namespace PhasOverlay.Link
         public static bool ValidToken(string? value) => value != null && TokenRe.IsMatch(value);
         public static bool ValidParticipantId(string? value) => value != null && ParticipantIdRe.IsMatch(value);
         public static bool ValidContentHash(string? value) => ValidToken(value);
+
+        private static readonly Regex CheckIdRe = new("^[a-z0-9]+(-[a-z0-9]+)*$", RegexOptions.Compiled);
+
+        public static bool ValidCheckId(string? value) => value != null && value.Length <= 48 && CheckIdRe.IsMatch(value);
 
         public static bool ValidCardName(string? value) =>
             !string.IsNullOrEmpty(value) && value!.Length <= 64

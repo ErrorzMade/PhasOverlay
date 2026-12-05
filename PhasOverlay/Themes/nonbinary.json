@@ -1,0 +1,21 @@
+{
+  "name": "Non-Binary",
+  "group": "pride",
+  "colors": {
+    "accent": "#FCF434",
+    "stripe": ["#FCF434", "#FFFFFF", "#9C59D1", "#626262"],
+    "background": "#121114",
+    "panel": "#1D1C21",
+    "border": "#333038",
+    "text": "#F4F2EA",
+    "textDim": "#B3AFBA"
+  },
+  "gradients": {
+    "windowBackground": ["#F21E1D08", "#F2121014", "#F2170E22"],
+    "panelBackground": ["#FF201F08", "#FF100F12", "#FF1A0F26"],
+    "accentFill": ["#FFFCF434", "#FFC49BEA"],
+    "outline": ["#FFFCF434", "#FFFFFFFF", "#FF9C59D1", "#FF626262"],
+    "divider": ["#00FCF434", "#99FFFFFF", "#999C59D1", "#00626262"],
+    "headline": ["#FFFCF434", "#FFB98BE6"]
+  }
+}

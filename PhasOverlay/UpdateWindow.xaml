@@ -1,7 +1,7 @@
 <Window x:Class="PhasOverlay.UpdateWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Update Available" Width="470" SizeToContent="Height"
+        Title="Update Available" Width="560" SizeToContent="Height"
         WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize"
         WindowStyle="None"
@@ -12,46 +12,25 @@
         PreviewKeyDown="Window_PreviewKeyDown">
 
     <Window.Resources>
-        <Style x:Key="CloseButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#FFAAAAAA"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bg" Background="Transparent" CornerRadius="4">
-                            <TextBlock Text="✕" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="#FFE81123"/>
-                                <Setter Property="Foreground" Value="White"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <Style x:Key="ModernButton" TargetType="Button">
-            <Setter Property="Background" Value="#FF2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{DynamicResource B_FF2D2D30}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="#FF3F3F46" BorderThickness="1">
+                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="{DynamicResource B_FF3F3F46}" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Background" Value="#FF3E3E42"/>
-                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#FFB455FF"/>
+                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource B_FF3E3E42}"/>
+                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource G_outline_FFB455FF}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Background" Value="#FF151515"/>
+                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource B_FF151515}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -59,13 +38,36 @@
             </Setter>
         </Style>
 
-        <Style x:Key="AccentButton" TargetType="Button" BasedOn="{StaticResource ModernButton}">
-            <Setter Property="Background" Value="#33B455FF"/>
-            <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+        <Style x:Key="DarkScrollThumb" TargetType="Thumb">
+            <Setter Property="Background" Value="{DynamicResource B_FF3F3F46}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Thumb">
+                        <Border Background="{TemplateBinding Background}" CornerRadius="2" Margin="1,0"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="ScrollBar">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Width" Value="5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Grid Background="{TemplateBinding Background}">
+                            <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                <Track.Thumb>
+                                    <Thumb Style="{StaticResource DarkScrollThumb}"/>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
     </Window.Resources>
 
-    <Border Background="#F2111112" BorderBrush="#FF252528" BorderThickness="1" CornerRadius="8" Margin="12" Effect="{StaticResource PanelShadow}">
+    <Border Background="{DynamicResource G_windowBackground_F2111112}" BorderBrush="{DynamicResource G_outline_FF252528}" BorderThickness="1" CornerRadius="8" Margin="12" Effect="{StaticResource PanelShadow}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -74,42 +76,86 @@
             </Grid.RowDefinitions>
 
             <Border Grid.Row="0" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown"
-                    BorderBrush="#FF252528" BorderThickness="0,0,0,1" Padding="28,22,28,18">
+                    BorderBrush="{DynamicResource G_divider_FF252528}" BorderThickness="0,0,0,1" Padding="28,25,28,20">
                 <Grid>
                     <StackPanel HorizontalAlignment="Left" VerticalAlignment="Center">
-                        <TextBlock Text="Update Available" Foreground="White" FontSize="21" FontWeight="Bold"/>
-                        <Border Height="3" Width="80" Margin="0,8,0,0" CornerRadius="1.5" HorizontalAlignment="Left" Background="{StaticResource AccentUnderline}"/>
+                        <TextBlock x:Name="TitleText" Text="Update Available" Foreground="{DynamicResource TextStrongBrush}" FontSize="24" FontWeight="Bold"/>
+                        <Border Height="3" Width="80" Margin="0,8,0,0" CornerRadius="1.5" HorizontalAlignment="Left" Background="{DynamicResource AccentUnderline}"/>
                     </StackPanel>
-                    <Button Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource CloseButtonStyle}" Click="Later_Click"/>
+                    <Button x:Name="CloseBtn" Width="30" Height="30" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource CloseButtonStyle}" Click="Later_Click"/>
                 </Grid>
             </Border>
 
             <StackPanel Grid.Row="1" Margin="28,22,28,18">
-                <TextBlock x:Name="VersionLine" Foreground="{StaticResource TextPrimaryBrush}" FontSize="14" TextWrapping="Wrap"/>
+                <TextBlock x:Name="VersionLine" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" TextWrapping="Wrap"/>
 
-                <Border x:Name="NotesCard" Visibility="Collapsed" Background="#FF1C1C1F" BorderBrush="#FF2A2A2E" BorderThickness="1"
-                        CornerRadius="6" Padding="12,10" Margin="0,14,0,0">
-                    <TextBlock x:Name="NotesText" Foreground="{StaticResource TextMutedBrush}" FontSize="13" TextWrapping="Wrap"/>
+                <Border x:Name="NotesCard" Visibility="Collapsed" Background="{DynamicResource B_FF1C1C1F}" BorderBrush="{DynamicResource B_FF2A2A2E}" BorderThickness="1"
+                        CornerRadius="6" Padding="14,12,8,12" Margin="0,14,0,0">
+                    <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="NotesList" Margin="0,0,6,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <Border Height="1" Background="{DynamicResource B_FF2A2A2E}" Margin="0,12,0,12" Visibility="{Binding SeparatorVisibility}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,3" Visibility="{Binding HeaderVisibility}">
+                                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource AccentBrush}" FontSize="12" FontWeight="Bold"/>
+                                            <TextBlock Text="{Binding Date}" Foreground="{DynamicResource TextFaintBrush}" FontSize="12" Margin="6,0,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding Notes}" Visibility="{Binding NotesVisibility}" Foreground="{DynamicResource TextMutedBrush}" FontSize="13" LineHeight="19" TextWrapping="Wrap"/>
+                                        <ItemsControl ItemsSource="{Binding Groups}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,6,0,0">
+                                                        <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" FontWeight="Bold" Margin="0,0,0,2"/>
+                                                        <ItemsControl ItemsSource="{Binding Items}">
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate>
+                                                                    <Grid>
+                                                                        <Grid.ColumnDefinitions>
+                                                                            <ColumnDefinition Width="16"/>
+                                                                            <ColumnDefinition Width="*"/>
+                                                                        </Grid.ColumnDefinitions>
+                                                                        <TextBlock Text="&#x2022;" Foreground="{DynamicResource TextMutedBrush}" FontSize="13" LineHeight="19"/>
+                                                                        <TextBlock Grid.Column="1" Text="{Binding}" Foreground="{DynamicResource TextMutedBrush}" FontSize="13" LineHeight="19" TextWrapping="Wrap"/>
+                                                                    </Grid>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </Border>
 
-                <TextBlock Text="Your settings are kept when you update."
-                           Foreground="{StaticResource TextFaintBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                <StackPanel x:Name="ProgressPanel" Visibility="Collapsed">
+                    <Grid Height="6" Margin="0,16,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="BarDone" Width="0*"/>
+                            <ColumnDefinition x:Name="BarLeft" Width="100*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.ColumnSpan="2" Background="{DynamicResource B_FF2D2D30}" CornerRadius="3"/>
+                        <Border Grid.Column="0" Background="{DynamicResource G_accentFill_FFB455FF}" CornerRadius="3"/>
+                    </Grid>
+                    <TextBlock x:Name="PercentText" Foreground="{DynamicResource TextMutedBrush}" FontSize="12" HorizontalAlignment="Right" Margin="0,8,0,0"/>
+                </StackPanel>
             </StackPanel>
 
-            <Border Grid.Row="2" Background="Transparent" BorderBrush="#FF252528" BorderThickness="0,1,0,0" Padding="15" CornerRadius="0,0,8,8">
+            <Border Grid.Row="2" Background="Transparent" BorderBrush="{DynamicResource G_divider_FF252528}" BorderThickness="0,1,0,0" Padding="15" CornerRadius="0,0,8,8">
                 <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-
-                    <Button Grid.Column="0" Content="SKIP THIS VERSION" Style="{StaticResource ModernButton}"
-                            Height="34" Width="150" FontSize="11" Click="Skip_Click"/>
-
-                    <StackPanel Grid.Column="2" Orientation="Horizontal">
-                        <Button Content="LATER" Style="{StaticResource ModernButton}" Height="34" Width="80" Margin="0,0,10,0" Click="Later_Click"/>
-                        <Button Content="DOWNLOAD" Style="{StaticResource AccentButton}" Height="34" Width="120" Click="Download_Click"/>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
+                        <Button x:Name="SkipBtn" Content="SKIP THIS VERSION" Style="{StaticResource ModernButton}" Height="36" Width="170" Click="Skip_Click"/>
+                        <Button x:Name="CancelBtn" Content="CANCEL" Style="{StaticResource ModernButton}" Height="36" Width="90" Click="Cancel_Click"/>
+                        <Button x:Name="ManualBtn" Content="DOWNLOAD MANUALLY" Style="{StaticResource ModernButton}" Height="36" Width="170" Click="OpenReleases_Click"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="LaterBtn" Content="LATER" Style="{StaticResource ModernButton}" Height="36" Width="80" Margin="0,0,10,0" Click="Later_Click"/>
+                        <Button x:Name="UpdateBtn" Content="UPDATE" Style="{StaticResource PrimaryActionButton}" Height="36" Width="120" Click="Update_Click"/>
+                        <Button x:Name="DoneBtn" Content="DONE" Style="{StaticResource PrimaryActionButton}" Height="36" Width="100" Click="Done_Click"/>
                     </StackPanel>
                 </Grid>
             </Border>

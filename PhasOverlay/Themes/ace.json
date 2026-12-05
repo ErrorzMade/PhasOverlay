@@ -1,0 +1,21 @@
+{
+  "name": "Ace",
+  "group": "pride",
+  "colors": {
+    "accent": "#C873D9",
+    "stripe": ["#5F5F5F", "#A3A3A3", "#FFFFFF", "#AB00AB"],
+    "background": "#0F0F10",
+    "panel": "#1A191B",
+    "border": "#2F2C31",
+    "text": "#F0EEF1",
+    "textDim": "#B0ACB2"
+  },
+  "gradients": {
+    "windowBackground": ["#F20A0A0A", "#F2141114", "#F21F0A1F"],
+    "panelBackground": ["#FF0A0A0A", "#FF121012", "#FF220B22"],
+    "accentFill": ["#FFD9D9D9", "#FFC873D9"],
+    "outline": ["#FF5F5F5F", "#FFA3A3A3", "#FFFFFFFF", "#FFA040A0"],
+    "divider": ["#005F5F5F", "#99A3A3A3", "#99FFFFFF", "#00AB00AB"],
+    "headline": ["#FFFFFFFF", "#FFC873D9"]
+  }
+}

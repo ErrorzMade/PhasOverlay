@@ -9,14 +9,14 @@
 
     <!-- Margin gives the drop shadow room to render inside the transparent window. -->
     <Border x:Name="NotificationPopup" Visibility="Collapsed" Opacity="0" Margin="24"
-            Background="#F2141416" BorderBrush="{StaticResource BorderColorBrush}" BorderThickness="1"
+            Background="{DynamicResource G_windowBackground_F2141416}" BorderBrush="{DynamicResource G_outline_FF2A2A2E}" BorderThickness="1"
             CornerRadius="10" Padding="0" IsHitTestVisible="False" Effect="{StaticResource PanelShadow}">
         <Border.RenderTransform>
             <TranslateTransform x:Name="NotifTranslate" X="-20"/>
         </Border.RenderTransform>
         <StackPanel Orientation="Horizontal">
-            <Border Width="4" Background="{StaticResource AccentBrush}" CornerRadius="9,0,0,9"/>
-            <TextBlock x:Name="NotificationText" Foreground="White" FontSize="18" FontWeight="Bold"
+            <Border Width="4" Background="{DynamicResource AccentBrush}" CornerRadius="9,0,0,9"/>
+            <TextBlock x:Name="NotificationText" Foreground="{DynamicResource TextStrongBrush}" FontSize="18" FontWeight="Bold"
                        TextAlignment="Center" VerticalAlignment="Center" Margin="16,12,22,12"/>
         </StackPanel>
     </Border>

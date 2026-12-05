@@ -87,6 +87,8 @@ namespace PhasOverlay.Link
         public Dictionary<string, bool> Speed { get; private set; } =
             LinkProtocol.SpeedKeys.ToDictionary(key => key, _ => false);
         public Dictionary<string, int> Cards { get; private set; } = new();
+        /// <summary>0 evidence check answers: 1 yes, 2 no. An unanswered check is absent.</summary>
+        public Dictionary<string, int> Checks { get; private set; } = new();
         public RoomSettings Settings { get; set; } = new();
 
         public SharedTrackerState Clone()
@@ -96,6 +98,7 @@ namespace PhasOverlay.Link
             clone.Hunt = new Dictionary<string, bool>(Hunt);
             clone.Speed = new Dictionary<string, bool>(Speed);
             clone.Cards = new Dictionary<string, int>(Cards);
+            clone.Checks = new Dictionary<string, int>(Checks);
             return clone;
         }
 
@@ -113,6 +116,9 @@ namespace PhasOverlay.Link
             var cards = new JsonObject();
             foreach (var pair in Cards) cards[pair.Key] = pair.Value;
 
+            var checks = new JsonObject();
+            foreach (var pair in Checks) checks[pair.Key] = pair.Value;
+
             return new JsonObject
             {
                 ["evidence"] = evidence,
@@ -120,13 +126,15 @@ namespace PhasOverlay.Link
                 ["hunt"] = hunt,
                 ["speed"] = speed,
                 ["cards"] = cards,
-                ["settings"] = Settings.ToJson()
+                ["settings"] = Settings.ToJson(),
+                ["checks"] = checks
             };
         }
 
         public static SharedTrackerState? Parse(JsonElement value)
         {
-            if (!LinkProtocol.HasExactKeys(value, "evidence", "limit", "hunt", "speed", "cards", "settings"))
+            bool withChecks = LinkProtocol.HasExactKeys(value, "evidence", "limit", "hunt", "speed", "cards", "settings", "checks");
+            if (!withChecks && !LinkProtocol.HasExactKeys(value, "evidence", "limit", "hunt", "speed", "cards", "settings"))
                 return null;
             if (!LinkProtocol.TryInt(value, "limit", 0, 3, out int limit)) return null;
 
@@ -156,9 +164,24 @@ namespace PhasOverlay.Link
                 if (!LinkProtocol.ValidCardName(card.Name)) return null;
                 if (card.Value.ValueKind != JsonValueKind.Number
                     || !card.Value.TryGetInt32(out int cardState)
-                    || cardState < 0 || cardState > 2) return null;
+                    || cardState < 0 || cardState > LinkProtocol.HiddenCard) return null;
                 if (cardState == 1 && ++marked > 1) return null;
                 state.Cards[card.Name] = cardState;
+            }
+
+            if (withChecks)
+            {
+                var checks = value.GetProperty("checks");
+                if (checks.ValueKind != JsonValueKind.Object) return null;
+                foreach (var check in checks.EnumerateObject())
+                {
+                    if (state.Checks.Count >= LinkProtocol.MaxChecks) return null;
+                    if (!LinkProtocol.ValidCheckId(check.Name)) return null;
+                    if (check.Value.ValueKind != JsonValueKind.Number
+                        || !check.Value.TryGetInt32(out int answer)
+                        || answer < 1 || answer > 2) return null;
+                    state.Checks[check.Name] = answer;
+                }
             }
 
             return state;
@@ -202,9 +225,16 @@ namespace PhasOverlay.Link
                     if (!Speed.ContainsKey(change.Key)) return false;
                     Speed[change.Key] = change.BoolValue;
                     return true;
+                case "check":
+                    if (!LinkProtocol.ValidCheckId(change.Key) || change.IntValue < 0 || change.IntValue > 2) return false;
+                    if (change.IntValue != 0 && !Checks.ContainsKey(change.Key)
+                        && Checks.Count >= LinkProtocol.MaxChecks) return false;
+                    if (change.IntValue == 0) Checks.Remove(change.Key);
+                    else Checks[change.Key] = change.IntValue;
+                    return true;
                 case "card":
                     if (!LinkProtocol.ValidCardName(change.Key)) return false;
-                    if (change.IntValue < 0 || change.IntValue > 2) return false;
+                    if (change.IntValue < 0 || change.IntValue > LinkProtocol.HiddenCard) return false;
                     if (change.IntValue != 0 && !Cards.ContainsKey(change.Key)
                         && Cards.Count >= LinkProtocol.MaxCards) return false;
                     if (change.IntValue == 1
@@ -223,6 +253,7 @@ namespace PhasOverlay.Link
             foreach (string key in LinkProtocol.HuntKeys) Hunt[key] = false;
             foreach (string key in LinkProtocol.SpeedKeys) Speed[key] = false;
             Cards.Clear();
+            Checks.Clear();
         }
     }
 

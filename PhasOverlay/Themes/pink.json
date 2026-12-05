@@ -1,0 +1,15 @@
+{
+  "name": "Pink",
+  "group": "standard",
+  "colors": {
+    "accent": "#FF6FB5",
+    "background": "#151014",
+    "panel": "#21191F",
+    "border": "#362A33",
+    "text": "#FFF0F7",
+    "textDim": "#ABA0A6"
+  },
+  "gradients": {
+    "panelBackground": ["#FF151014", "#FF151014"]
+  }
+}

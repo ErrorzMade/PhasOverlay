@@ -1,0 +1,21 @@
+{
+  "name": "Trans",
+  "group": "pride",
+  "colors": {
+    "accent": "#5BCEFA",
+    "stripe": ["#5BCEFA", "#F5A9B8", "#FFFFFF", "#F5A9B8", "#5BCEFA"],
+    "background": "#0F1116",
+    "panel": "#1A1C23",
+    "border": "#2E3240",
+    "text": "#EEF3F8",
+    "textDim": "#A9B3C2"
+  },
+  "gradients": {
+    "windowBackground": ["#F20B1820", "#F2110F15", "#F222121A"],
+    "panelBackground": ["#FF0C1A24", "#FF0F0E13", "#FF26131D"],
+    "accentFill": ["#FF5BCEFA", "#FFF5A9B8"],
+    "outline": ["#FF5BCEFA", "#FFF5A9B8", "#FFFFFFFF", "#FFF5A9B8", "#FF5BCEFA"],
+    "divider": ["#005BCEFA", "#99F5A9B8", "#99FFFFFF", "#99F5A9B8", "#005BCEFA"],
+    "headline": ["#FF5BCEFA", "#FFF5A9B8"]
+  }
+}

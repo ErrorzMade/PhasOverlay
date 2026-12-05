@@ -45,7 +45,6 @@ namespace PhasOverlay
         protected override void OnSourceInitialized(EventArgs e)
         {
             base.OnSourceInitialized(e);
-            // Make the window fully click-through and keep it out of alt-tab / focus.
             IntPtr hwnd = new WindowInteropHelper(this).Handle;
             int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
             SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
@@ -70,7 +69,6 @@ namespace PhasOverlay
             if (NotificationPopup.Visibility == Visibility.Collapsed)
                 NotificationPopup.Visibility = Visibility.Visible;
 
-            // Ensure the new text is measured so we centre against the final width.
             this.UpdateLayout();
             Reposition();
 

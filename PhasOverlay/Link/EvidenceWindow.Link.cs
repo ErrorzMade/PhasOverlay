@@ -73,6 +73,10 @@ namespace PhasOverlay
             foreach (var ghost in _masterGhostList.Where(g => g.CardState != 0))
                 state.Cards[ghost.Name] = ghost.CardState;
 
+            if (ChecksShareable)
+                foreach (var answer in _checkAnswers.Where(a => LinkProtocol.ValidCheckId(a.Key)))
+                    state.Checks[answer.Key] = AnswerToWire(answer.Value);
+
             state.Settings = BuildRoomSettings();
             return state;
         }
@@ -109,9 +113,12 @@ namespace PhasOverlay
                     if (ghost.CardState != card) ghost.CardState = card;
                 }
 
+                _checkAnswers.Clear();
+                foreach (var answer in state.Checks) _checkAnswers[answer.Key] = AnswerFromWire(answer.Value);
+
                 _evidenceGivenLimit = state.Limit;
                 _main.EvidenceLimit = state.Limit;
-                SyncEvidencePills();
+                SyncEvidenceGiven();
                 ApplyLinkLocks();
                 ApplyFilteringEngine();
             }
@@ -162,6 +169,12 @@ namespace PhasOverlay
                             refilter = true;
                             break;
 
+                        case "check":
+                            if (change.IntValue == 0) _checkAnswers.Remove(change.Key);
+                            else _checkAnswers[change.Key] = AnswerFromWire(change.IntValue);
+                            refilter = true;
+                            break;
+
                         case "card":
                             var ghost = _masterGhostList.Find(g => g.Name == change.Key);
                             if (ghost != null && ghost.CardState != change.IntValue)
@@ -175,7 +188,11 @@ namespace PhasOverlay
                 }
 
                 if (refilter) ApplyFilteringEngine();
-                else if (cardsOnly) PushPossibleGhostsToOverlay();
+                else if (cardsOnly)
+                {
+                    SyncGhostView(_visibleGhosts);
+                    PushPossibleGhostsToOverlay();
+                }
                 return true;
             }
             finally
@@ -191,13 +208,13 @@ namespace PhasOverlay
         /// Every shared mutation passes through here. A true result means the room owns the change
         /// and the caller must not touch local state.
         /// </summary>
-        private bool LinkOwnsEvidence(CheckBox box)
+        private bool LinkOwnsEvidence(CheckBox box, int? target = null)
         {
             var link = LinkRoom;
             if (link == null || !link.IsLinked) return false;
 
             int current = box.IsChecked == true ? 1 : box.IsChecked == false ? 2 : 0;
-            int next = (current + 1) % 3;
+            int next = target ?? (current + 1) % 3;
             return link.TrySetEvidence(box.Content.ToString()!, next);
         }
 
@@ -215,6 +232,18 @@ namespace PhasOverlay
             return link.TrySetCard(ghost, value);
         }
 
+        private bool LinkOwnsCheck(string id, string? answer)
+        {
+            var link = LinkRoom;
+            if (link == null || !link.IsLinked) return false;
+            // The Worker refuses a malformed id; the Updater keeps them out of the data anyway.
+            if (!LinkProtocol.ValidCheckId(id)) return true;
+            return link.TrySetCheck(id, answer == null ? 0 : AnswerToWire(answer));
+        }
+
+        private static int AnswerToWire(string answer) => answer == "no" ? 2 : 1;
+        private static string AnswerFromWire(int value) => value == 2 ? "no" : "yes";
+
         private bool LinkOwnsReset()
         {
             var link = LinkRoom;
@@ -223,14 +252,14 @@ namespace PhasOverlay
         }
 
         /// <summary>True when the room owns the match combos, so the local handler must not apply them.</summary>
-        private bool LinkOwnsMatchSettings()
+        private bool LinkOwnsMatchSettings(CustomValues? picked)
         {
             var link = LinkRoom;
             if (link == null || !link.IsLinked) return false;
 
-            int difficulty = CtxDifficulty.SelectedIndex >= 0 ? CtxDifficulty.SelectedIndex : 1;
+            int difficulty = PickedDifficulty >= 0 ? PickedDifficulty : 1;
             int customTier = CtxHunt.SelectedIndex >= 0 ? CtxHunt.SelectedIndex : 1;
-            int limit = _evidenceGivenLimit;
+            int limit = MainWindow.PresetEvidence(difficulty) ?? picked?.Evidence ?? _evidenceGivenLimit;
 
             var settings = new RoomSettings
             {
@@ -253,6 +282,19 @@ namespace PhasOverlay
                 limit = weekly.EvidenceGiven;
             }
 
+            if (difficulty == MainWindow.DiffCustom && !link.SettingsLocked)
+            {
+                var values = new CustomValues(limit, settings.CustomTier, settings.SpeedIndex);
+                // The room has nothing to answer when only the name changes.
+                if (OnCustom && values == _main.CurrentCustomValues && settings.Map == _main.MapSizeIndex)
+                {
+                    Customs.Use(PickedSaved, values);
+                    SyncMatchControls();
+                    return true;
+                }
+                Customs.Ask(PickedSaved, values);
+            }
+
             bool consumed = link.TryConfigure(settings, limit);
             if (consumed) SyncMatchControls();
             return consumed;
@@ -272,6 +314,8 @@ namespace PhasOverlay
         {
             var link = LinkRoom;
             if (link == null || !link.IsLinked) return false;
+            if (OnCustom && !link.SettingsLocked)
+                Customs.Ask(Customs.Selected, _main.CurrentCustomValues with { Evidence = requested });
             return link.TryConfigure(BuildRoomSettings(), requested);
         }
 
@@ -298,30 +342,22 @@ namespace PhasOverlay
             foreach (string key in LinkProtocol.HuntKeys) HuntPillFor(key).IsEnabled = sharedEditable;
             foreach (string key in LinkProtocol.SpeedKeys) SpeedPillFor(key).IsEnabled = sharedEditable;
             BtnResetTracker.IsEnabled = sharedEditable;
-
-            bool weekly = _main.DifficultyIndex == MainWindow.DiffWeekly;
-            bool givenEditable = !weekly && !settingsLocked;
-            TglEv0.IsEnabled = givenEditable;
-            TglEv1.IsEnabled = givenEditable;
-            TglEv2.IsEnabled = givenEditable;
-            TglEv3.IsEnabled = givenEditable;
+            RefreshZeroEvidenceMode();
 
             if (settingsLocked)
             {
                 CtxDifficulty.IsEnabled = false;
+                CtxEvidenceGiven.IsEnabled = false;
                 CtxMap.IsEnabled = false;
                 CtxHunt.IsEnabled = false;
                 CtxSpeed.IsEnabled = false;
-                CtxDifficulty.Opacity = 0.5;
-                CtxHunt.Opacity = 0.5;
+                RefreshSaveDifficulty();
                 return;
             }
 
-            // Difficulty and the hunt tier are not owned by SyncMatchControls, so they have to be
-            // restored here or they stay dead once a lock has been applied.
+            // Difficulty is not owned by SyncMatchControls, so it has to be restored here or it stays
+            // dead once a lock has been applied. SyncMatchControls restores the rest.
             CtxDifficulty.IsEnabled = true;
-            CtxDifficulty.Opacity = 1.0;
-            CtxHunt.Opacity = 1.0;
             SyncMatchControls();
         }
     }

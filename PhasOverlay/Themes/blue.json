@@ -1,0 +1,15 @@
+{
+  "name": "Blue",
+  "group": "standard",
+  "colors": {
+    "accent": "#5AB4FF",
+    "background": "#0D1218",
+    "panel": "#161E28",
+    "border": "#263243",
+    "text": "#EEF5FF",
+    "textDim": "#9EA4AD"
+  },
+  "gradients": {
+    "panelBackground": ["#FF0D1218", "#FF0D1218"]
+  }
+}

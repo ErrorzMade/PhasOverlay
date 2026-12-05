@@ -46,6 +46,15 @@ namespace PhasOverlay
             catch { }
         }
 
+        public static (string Map, string Version) Saved
+        {
+            get
+            {
+                EnsureLoaded();
+                return (_map, _version);
+            }
+        }
+
         public static void Clear()
         {
             EnsureLoaded();

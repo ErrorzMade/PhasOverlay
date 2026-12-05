@@ -24,9 +24,13 @@ Licensed **GNU AGPLv3**. PhasOverlay's ghost information (the roster in `ghosts.
 speeds, sanity thresholds and behavioural tells) is derived from that cheat sheet.
 PhasOverlay is licensed under the AGPLv3 in part to remain consistent with this upstream work.
 
-### Possession icons from Flaticon
+### Solid possession icons
 
-The seven cursed possession icons on the maps are Flaticon free icons, used under the
+The seven solid cursed possession icons on the maps, the default set, are drawn by qzxotc.
+
+### Tinted possession icons from Flaticon
+
+The seven tinted cursed possession icons on the maps are Flaticon free icons, used under the
 [Flaticon free licence](https://www.flaticon.com/legal), which requires this attribution.
 
 | Icon | Source | Author |
@@ -38,6 +42,13 @@ The seven cursed possession icons on the maps are Flaticon free icons, used unde
 | Haunted Mirror | [Hand mirror](https://www.flaticon.com/free-icon/hand-mirror_13327369) | [Awicon](https://www.flaticon.com/authors/awicon) |
 | Monkey Paw | [Zombie hand](https://www.flaticon.com/free-icon/zombie-hand_18930717) | [POD Gladiator](https://www.flaticon.com/authors/pod-gladiator) |
 | Summoning Circle | [Pentagram](https://www.flaticon.com/free-icon/pentagram_18022107) | [Fantasyou](https://www.flaticon.com/authors/fantasyou) |
+
+### Velopack
+
+<https://velopack.io/> · <https://github.com/velopack/velopack>
+
+Copyright © Velopack Ltd. Licensed under the **MIT License**. PhasOverlay's installer and in-app
+updates are built with Velopack.
 
 ### Phasmophobia by Kinetic Games
 

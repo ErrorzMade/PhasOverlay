@@ -34,6 +34,36 @@ namespace PhasOverlay
             new() { Item = "Summoning Circle", Icon = "Images/Icons/Possessions/summoning-circle.png" }
         };
 
+        // The solid set ships in the app; a possessions entry may name its own with solidIcon.
+        private static readonly Dictionary<string, string> BuiltInSolid = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Ouija Board"] = "Images/Icons/Possessions/Solid/ouija-board.png",
+            ["Tarot Cards"] = "Images/Icons/Possessions/Solid/tarot-cards.png",
+            ["Voodoo Doll"] = "Images/Icons/Possessions/Solid/voodoo-doll.png",
+            ["Music Box"] = "Images/Icons/Possessions/Solid/music-box.png",
+            ["Haunted Mirror"] = "Images/Icons/Possessions/Solid/haunted-mirror.png",
+            ["Monkey Paw"] = "Images/Icons/Possessions/Solid/monkey-paw.png",
+            ["Summoning Circle"] = "Images/Icons/Possessions/Solid/summoning-circle.png"
+        };
+
+        private const string StyleKey = "MapIcons";
+        private static bool? _tinted;
+
+        /// <summary>Tinted takes the theme's accent; Solid, the default, draws the icons in their own colours.</summary>
+        public static bool Tinted
+        {
+            get => _tinted ??= string.Equals(ThemeService.ReadUiValue(StyleKey), "tinted", StringComparison.OrdinalIgnoreCase);
+            set
+            {
+                if (Tinted == value) return;
+                _tinted = value;
+                ThemeService.WriteUiValue(StyleKey, value ? "tinted" : "solid");
+                StyleChanged?.Invoke();
+            }
+        }
+
+        public static event Action? StyleChanged;
+
         private static IReadOnlyList<PossessionDto> Table
         {
             get
@@ -58,27 +88,42 @@ namespace PhasOverlay
         // Above 96 DPI so the bitmap stays sharp on a scaled display.
         private const double RenderScale = 2;
 
-        private static readonly Dictionary<(string, double), ImageSource?> Cache = new();
+        private static readonly Dictionary<(string, double, bool), ImageSource?> Cache = new();
+        private static int _cacheRevision = -1;
 
         private static readonly Brush Outline = Frozen(Color.FromRgb(0x0B, 0x0B, 0x0D));
-        private static readonly Color Glow = Color.FromRgb(0xB4, 0x55, 0xFF);
 
         /// <summary>The styled icon at <paramref name="glyph"/> DIP plus <see cref="Pad"/> each side, or null when the item has none.</summary>
-        public static ImageSource? For(string item, double glyph)
+        public static ImageSource? For(string item, double glyph) => For(item, glyph, Tinted);
+
+        public static ImageSource? For(string item, double glyph, bool tinted)
         {
             string name = (item ?? "").Trim();
-            string? relative = null;
+            PossessionDto? entry = null;
             foreach (var p in Table)
             {
-                if (string.Equals(p.Item?.Trim(), name, StringComparison.OrdinalIgnoreCase)) { relative = p.Icon; break; }
+                if (string.Equals(p.Item?.Trim(), name, StringComparison.OrdinalIgnoreCase)) { entry = p; break; }
             }
-            if (string.IsNullOrWhiteSpace(relative)) return null;
+            if (entry == null || string.IsNullOrWhiteSpace(entry.Icon)) return null;
 
-            // New data is only ever applied on the next launch, so the path alone is a safe key.
-            var key = (relative, glyph);
+            string relative = entry.Icon;
+            bool solid = false;
+            if (!tinted)
+            {
+                string? solidPath = !string.IsNullOrWhiteSpace(entry.SolidIcon) ? entry.SolidIcon : BuiltInSolid.GetValueOrDefault(name);
+                if (!string.IsNullOrWhiteSpace(solidPath)) { relative = solidPath; solid = true; }
+            }
+
+            // New data is only applied on the next launch, but the theme can change at any time.
+            if (_cacheRevision != ThemeService.Revision)
+            {
+                Cache.Clear();
+                _cacheRevision = ThemeService.Revision;
+            }
+            var key = (relative, glyph, solid);
             if (!Cache.TryGetValue(key, out var icon))
             {
-                icon = Render(relative, glyph);
+                icon = (solid ? RenderSolid(relative, entry.Icon, glyph) : null) ?? Render(entry.Icon, glyph);
                 Cache[key] = icon;
             }
             return icon;
@@ -112,11 +157,72 @@ namespace PhasOverlay
             shape.Children.Add(Glyph(mask, fill, glyph, 0, 0));
 
             // One Effect per element, so the glow and the drop shadow nest.
-            shape.Effect = new DropShadowEffect { Color = Glow, ShadowDepth = 0, Opacity = 0.55, BlurRadius = 8 };
+            shape.Effect = new DropShadowEffect { Color = ThemeService.MapColor("#FFB455FF"), ShadowDepth = 0, Opacity = 0.55, BlurRadius = 8 };
             var root = new Grid { Width = size, Height = size };
             root.Children.Add(shape);
             root.Effect = new DropShadowEffect { Color = Colors.Black, ShadowDepth = 2, Direction = 270, Opacity = 0.8, BlurRadius = 6 };
+            return Snapshot(root, size);
+        }
 
+        // Sized so the drawing covers about the same area as its tinted twin; a long flat one may use part of the padding.
+        private static ImageSource? RenderSolid(string relative, string tintedRelative, double glyph)
+        {
+            var art = MapDataService.LoadImage(MapDataService.Resolve(relative));
+            if (art == null) return null;
+            Int32Rect drawn = OpaqueBounds(art);
+            if (drawn.Width == 0 || drawn.Height == 0) return null;
+
+            double target = glyph * 0.85;
+            var twin = MapDataService.LoadImage(MapDataService.Resolve(tintedRelative));
+            if (twin != null)
+            {
+                Int32Rect t = OpaqueBounds(twin);
+                if (t.Width > 0 && t.Height > 0)
+                    target = Math.Sqrt((double)t.Width * t.Height) * glyph / Math.Max(twin.PixelWidth, twin.PixelHeight);
+            }
+            double scale = Math.Min(target / Math.Sqrt((double)drawn.Width * drawn.Height), glyph * MaxSolidSpan / Math.Max(drawn.Width, drawn.Height));
+
+            double size = Extent(glyph);
+            var cropped = new CroppedBitmap(art, drawn);
+            cropped.Freeze();
+            var image = new Image { Source = cropped, Width = drawn.Width * scale, Height = drawn.Height * scale, Stretch = Stretch.Fill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+
+            // A faint light edge so dark objects still stand out on a dark plan.
+            var shape = new Grid { Width = size, Height = size };
+            shape.Children.Add(image);
+            shape.Effect = new DropShadowEffect { Color = Colors.White, ShadowDepth = 0, Opacity = 0.35, BlurRadius = 5 };
+            var root = new Grid { Width = size, Height = size };
+            root.Children.Add(shape);
+            root.Effect = new DropShadowEffect { Color = Colors.Black, ShadowDepth = 2, Direction = 270, Opacity = 0.8, BlurRadius = 6 };
+            return Snapshot(root, size);
+        }
+
+        private const double MaxSolidSpan = 1.2;
+
+        private static Int32Rect OpaqueBounds(BitmapSource source)
+        {
+            var bgra = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+            int w = bgra.PixelWidth, h = bgra.PixelHeight, stride = w * 4;
+            var pixels = new byte[stride * h];
+            bgra.CopyPixels(pixels, stride, 0);
+            int minX = w, minY = h, maxX = -1, maxY = -1;
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    if (pixels[y * stride + x * 4 + 3] <= 20) continue;
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+            }
+            return maxX < 0 ? Int32Rect.Empty : new Int32Rect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+        }
+
+        private static ImageSource Snapshot(FrameworkElement root, double size)
+        {
             root.Measure(new Size(size, size));
             root.Arrange(new Rect(0, 0, size, size));
             root.UpdateLayout();

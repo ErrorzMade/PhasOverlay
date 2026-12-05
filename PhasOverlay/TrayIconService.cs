@@ -29,7 +29,7 @@ namespace PhasOverlay
             RefreshMenuState();
 
             ToolStripMenuItem exitItem = new ToolStripMenuItem("Exit PhasOverlay");
-            exitItem.Click += (_, _) => Dispatch(_mainWindow.ExitFromTray);
+            exitItem.Click += (_, _) => Dispatch(_mainWindow.ExitApplication);
 
             _menu = new ContextMenuStrip();
             _menu.Items.Add(_settingsItem);

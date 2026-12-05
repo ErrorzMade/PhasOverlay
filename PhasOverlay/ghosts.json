@@ -1,6 +1,63 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-08-03",
+  "updatedAt": "2026-12-05",
+  "checks": [
+    {
+      "id": "salt-stepped",
+      "group": "Set Up",
+      "question": "Did it step in salt?"
+    },
+    {
+      "id": "fire-lit",
+      "group": "Set Up",
+      "question": "Did it light a fire?"
+    },
+    {
+      "id": "ghost-female",
+      "group": "Watch For",
+      "question": "Is the ghost female?"
+    },
+    {
+      "id": "light-on",
+      "group": "Watch For",
+      "question": "Did it turn a light on?"
+    },
+    {
+      "id": "breaker-off",
+      "group": "Watch For",
+      "question": "Did it turn the breaker off?"
+    },
+    {
+      "id": "breaker-on",
+      "group": "Watch For",
+      "question": "Did it turn the breaker on?"
+    },
+    {
+      "id": "door-part-way",
+      "group": "Watch For",
+      "question": "Did a door stop part way?"
+    },
+    {
+      "id": "ghost-mist",
+      "group": "Watch For",
+      "question": "Did you get a ghost mist event?"
+    },
+    {
+      "id": "los-speedup",
+      "group": "During A Hunt",
+      "question": "Did it speed up when it saw you?"
+    },
+    {
+      "id": "hunt-ended-hiding",
+      "group": "During A Hunt",
+      "question": "Did the hunt end when it entered your hiding spot?"
+    },
+    {
+      "id": "smudge-hunt",
+      "group": "After A Smudge",
+      "question": "Did it hunt within 3 minutes of a smudge?"
+    }
+  ],
   "ghosts": [
     {
       "name": "Aswang",
@@ -17,7 +74,8 @@
         "slow"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Reaches max LOS speed in 8.667s instead of the standard 13s.\n• Hunt immediately ends if the ghost enters an official hiding spot that contains a detected player.\n\nBEHAVIORS\n• If a hunt ends when the ghost enters the same official hiding spot as the player, the ghost will walk towards that player's location at the start of the next hunt, even during the grace period.",
       "speedGraph": {
@@ -36,7 +94,10 @@
           "prefix": "Tell (Definitive): ",
           "text": "If the ghost moves through salt or a motion sensor during the grace period before the ghost is actually visible, it's an Aswang."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no"
+      }
     },
     {
       "name": "Banshee",
@@ -70,12 +131,17 @@
           "prefix": "Tell (Definitive): ",
           "text": "If it is targeting everyone during a hunt, it is not a Banshee."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "ghost-female": "no",
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Dayan",
       "shortFact": "Speed based on player movement",
-      "speed": "1.2 / 2.25",
+      "speed": "1.2 / 1.7 / 2.25",
       "sanity": "45% / 65%",
       "losSpeedup": "Yes",
       "evidence": [
@@ -90,6 +156,7 @@
       ],
       "canHunt": [
         "early",
+        "normal",
         "late"
       ],
       "tell": "TELLS\n• Can only be female, ghost model and ghost name will reflect this.\n• Hunt speed and sanity are completely determined by nearby player movement.\n• Can hunt at 65% (and moves at 2.25m/s) if nearest player is walking within 10m.\n\nBEHAVIORS\n• Drops to 1.2m/s and delays hunt until 45% if the nearby player stands still.\n• If ghost is 10m or further, it defaults to standard ghost speed 1.7m/s.\n• Has LOS speed-up while greater than 10m from any player. Once within 10m, LOS speed-up is no longer applied.",
@@ -99,12 +166,16 @@
           "prefix": "Tell (Behavior): ",
           "text": "If it changes speeds depending on whether you move or stay still, it is likely a Dayan. Stand still to see if it is slow, then move to see if it speeds up."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "ghost-female": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Deildegast",
       "shortFact": "Slowed by thrown items / No LOS speedup",
-      "speed": "0.4 / 3.0",
+      "speed": "0.4 - 3.0",
       "sanity": "50%",
       "losSpeedup": "No",
       "evidence": [
@@ -118,7 +189,8 @@
         "fast"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Base speed of 3.0m/s with no line-of-sight speed-up.\n• Speed decreases by 0.1m/s per item thrown by players (alive or dead).\n\nBEHAVIORS\n• Base speed returns to 3.0m/s after each hunt attempt.\n• Can reach a minimum speed of 0.4m/s if 26+ items are moved.",
       "speedGraph": {
@@ -132,7 +204,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "If it clearly speeds up with line-of-sight, it is not a Deildegast."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "yes",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Demon",
@@ -161,7 +237,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "If it hunts above 80% sanity (and 3 candles were not just blown out), it is a Demon."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Deogen",
@@ -199,7 +279,10 @@
           "prefix": "Tell (Definitive): ",
           "text": "If you get heavy breathing through the Spirit Box, it is a Deogen."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Gallu",
@@ -236,7 +319,11 @@
           "conditionGhost": "Wraith",
           "textIfConditionValid": "If it ignored salt during a hunt, check if it's a Wraith. If Wraith is ruled out, it is a Gallu."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Goryo",
@@ -254,7 +341,8 @@
         "normal"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• DOTS only appear on a video camera and will not show if a player is in the same room.\n• Cannot change favorite rooms.\n\nBEHAVIORS\n• Less likely to roam and cannot long roam, keeping it within its room more often.\n• Will enter DOTS state more frequently than other ghosts.\n\nEVIDENCE\n• Guaranteed DOTS on difficulties with at least 1 evidence given.",
       "behaviors": [
@@ -268,7 +356,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "If D.O.T.S shows up without a video camera, it is not a Goryo."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Hantu",
@@ -288,7 +380,8 @@
         "fast"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Moves faster in colder rooms and slower in warm rooms during hunts.\n• Will have visible freezing breath during hunts when the breaker is off/broken.\n\nBEHAVIORS\n• Cannot turn on the breaker and is more likely to turn it off.\n• Does not speed up in line-of-sight.\n\nEVIDENCE\n• Guaranteed freezing on difficulties with at least 1 evidence given.",
       "speedGraph": {
@@ -312,7 +405,12 @@
           "prefix": "Tell (Definitive): ",
           "text": "If it clearly has line-of-sight speedup, it is not a Hantu."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "breaker-on": "yes",
+        "los-speedup": "yes",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Jinn",
@@ -330,7 +428,8 @@
         "fast"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• With the breaker on, it will speed up to 2.5m/s if a player is in LOS and far away.\n• The Jinn cannot turn off the breaker.\n\nABILITIES\n• With the breaker on, can drop a nearby player’s sanity by 25%, leaving EMF 2 or 5 at the breaker.\n\nHUNT SPEED\n• Standard 1.7m/s otherwise. LOS speed-up is still accrued in the background while ability is active.",
       "behaviors": [
@@ -339,7 +438,12 @@
           "prefix": "Tell (Definitive): ",
           "text": "If it turned the breaker off, it is not a Jinn."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "breaker-off": "yes",
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Kormos",
@@ -359,12 +463,13 @@
       "canHunt": [
         "veryearly",
         "early",
-        "normal"
+        "normal",
+        "late"
       ],
-      "tell": "TELLS\n• Is completely blind; detects players exclusively via sound and electronics.\n• Has Pseudo-LOS: builds speed up to 2.21m/s when traveling to detected footsteps.\n\nBEHAVIORS\n• Sprinting in the same room as a Kormos can cause it to hunt up to 70% average sanity.\n• Will not do 'Ghost Mist' nor 'Chasing' ghost events.\n\nHUNT SPEED\n• 1.7m/s otherwise. Accumulated pseudo-LOS speed transfers between states.",
+      "tell": "TELLS\n• Is completely blind; detects players exclusively via sound and electronics.\n• Only builds line-of-sight speed while a player is moving within 5m of it.\n\nBEHAVIORS\n• Sprinting in the same room as a Kormos can cause it to hunt up to 70% average sanity.\n• Will not do 'Ghost Mist' nor 'Chasing' ghost events.\n\nHUNT SPEED\n• 1.7m/s normally, up to 2.81m/s with line-of-sight speed.\n• 2.21m/s toward a player it detects more than 5m away. Speed it has built up carries over, up to 3.65m/s.",
       "speedGraph": {
         "base": 1.7,
-        "max": 2.21,
+        "max": 2.805,
         "timeToMax": 13
       },
       "behaviors": [
@@ -373,7 +478,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "If it ignores you when you stand still but comes to you when you walk or run, it is a Kormos."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "ghost-mist": "yes",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Mare",
@@ -391,6 +500,7 @@
       ],
       "canHunt": [
         "early",
+        "normal",
         "late"
       ],
       "tell": "TELLS\n• Hunts at 60% average sanity if the lights are off, 40% if the lights are on.\n• Prefers turning off lights and light bursting events; cannot turn on lights natively.\n\nBEHAVIORS\n• More likely to long roam when lights are on in its current room.\n• Only ghost that cannot flicker the lights with EMF 2 at the switch.\n\nABILITIES\n• Has a chance to immediately turn off a light switch that a player has turned on within 4m.\n• Can use its ability during events, making it the only ghost that can interact with a switch during an event.",
@@ -405,7 +515,12 @@
           "prefix": "Tell (Behavior): ",
           "text": "If it instantly turns a light OFF after you turn it on, it may be a Mare. Repeat the test."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "light-on": "yes",
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Moroi",
@@ -425,7 +540,8 @@
         "fast"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Speed increases drastically as the average team sanity decreases.\n• Curses players who hear it on the paramic or spirit box, causing faster passive sanity drain.\n\nHUNT SPEED & BEHAVIOR\n• Incense blindness duration during hunts is increased from 5s to 7s.\n• Can reach a massive speed of 3.71 m/s when in continuous LOS.\n\nEVIDENCE\n• Guaranteed spirit box on difficulties with at least 1 evidence given.",
       "speedGraph": {
@@ -444,7 +560,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "If it gets faster as your team sanity drops, it is a Moroi."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Myling",
@@ -461,7 +581,8 @@
         "normal"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Footsteps and vocals run completely silent once past a 12 meter distance during a hunt.\n• Makes sounds through the parabolic microphone / sound recorder more frequently than other ghosts.",
       "behaviors": [
@@ -475,7 +596,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "If the ghost makes two paranormal sounds through the Parabolic Microphone or Sound Recorder within 80s of each other, it is a Myling."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Obake",
@@ -493,7 +618,8 @@
         "normal"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Will shapeshift its model for a single blink during hunts at least once per standard hunt.\n• Can leave unique 6-fingered, double, or 5-finger prints.\n\nBEHAVIORS\n• Has a 25% chance to completely hide ultraviolet evidence.\n• 25% chance to miss a footstep during events.\n\nABILITIES\n• Can make fingerprints disappear twice as fast on the map.\n\nEVIDENCE\n• Guaranteed ultraviolet on difficulties with at least 1 evidence given.",
       "behaviors": [
@@ -513,7 +639,11 @@
           "text": "Can leave a special 6 fingered fingerprint."
         }
       ],
-      "hideBehaviorScroll": true
+      "hideBehaviorScroll": true,
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Obambo",
@@ -532,6 +662,7 @@
       ],
       "canHunt": [
         "early",
+        "normal",
         "late"
       ],
       "tell": "TELLS\n• Will shift between a 'calm' state (10% sanity) and 'aggressive' state (65% sanity) every 2 minutes.\n• Faster when aggressive (1.96m/s), slower when calm (1.45m/s).\n\nBEHAVIORS\n• Hunt duration is decreased by 20% when started in an aggressive state.\n• Can change states dynamically during a hunt.",
@@ -546,7 +677,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "If the ghost during a hunt changes from 1.96m/s to 1.45m/s or the other way around, it is an Obambo."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Oni",
@@ -563,7 +698,8 @@
         "normal"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Blinks more frequently during hunts, making it highly visible.\n• Cannot do Ghost Mist / Airball event.\n\nBEHAVIORS\n• Drains 20% sanity during events instead of the standard 10%.\n• More active around multiple people.\n• More likely to appear as full ghost model during events.",
       "behaviors": [
@@ -577,7 +713,12 @@
           "prefix": "Tell (Definitive): ",
           "text": "If you get a Ghost Mist event, it is not an Oni."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "ghost-mist": "yes",
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Onryo",
@@ -617,7 +758,12 @@
           "text": "If you place a candle on top of a tier 1 or 2 Crucifix and it burns the Crucifix while the candle remains lit, it is not an Onryo."
         }
       ],
-      "hideBehaviorScroll": true
+      "hideBehaviorScroll": true,
+      "ruledOutBy": {
+        "fire-lit": "yes",
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Phantom",
@@ -634,7 +780,8 @@
         "normal"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Blinks visibly slower during a hunt, remaining invisible for longer periods.\n• Taking a photo or video of the ghost will cause it to immediately disappear.\n\nBEHAVIORS\n• Will not appear in 'Ghost' photos or 'Ghost' videos.\n• Player will lose 0.5% sanity /s while in heartbeat range of the ghost during hunts and events.\n\nABILITIES\n• Can roam toward a random player, leaving EMF 2 at the location where it wanders to.",
       "behaviors": [
@@ -648,7 +795,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "During a hunt, if the ghost is basically invisible during the hunt, it is a Phantom."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Poltergeist",
@@ -665,7 +816,8 @@
         "normal"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• During hunts, Poltergeists will throw an item every 0.5s with increased force.\n• Poltergeist Explosion: can throw multiple objects simultaneously, decreasing nearby sanity by 2% per item.\n\nBEHAVIORS\n• Has a higher chance to throw & interact with objects outside of hunts.\n• Only ghost that can throw an item while the ghost is in a lit room.",
       "behaviors": [
@@ -679,7 +831,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "Place a bunch of items close together in the ghost rooms, if it throws multiple items or all at the same time, it is a Poltergeist."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Raiju",
@@ -698,7 +854,8 @@
       ],
       "canHunt": [
         "early",
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Speed increases massively to 2.5m/s when near active electronic equipment.\n• Causes electronic disruption from 15m away instead of the standard 10m.\n\nBEHAVIORS\n• Can hunt at 65% sanity if near active player equipment.\n• Has a louder heartbeat sound than other ghosts.\n• Has standard LOS speed-up when not near electronics.",
       "behaviors": [
@@ -712,7 +869,11 @@
           "prefix": "Tell (Behavior): ",
           "text": "If the ghost has a bass boosted heart beat, it is likely a Raiju."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Revenant",
@@ -731,7 +892,8 @@
         "fast"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Moves incredibly fast (3.0m/s) the moment it detects a player (voice, electronics, or LOS).\n• Drops to a very slow crawl (1.0m/s) when wandering without a target.\n\nHUNT SPEED\n• Gradually slows down after reaching the player's last known location.",
       "speedGraph": {
@@ -745,7 +907,10 @@
           "prefix": "Tell (Definitive): ",
           "text": "During a hunt, hide out of sight from the ghost. Then, when within range, press the radio button to attract the ghost. If it speeds up from a 0.4m/s to 3m/s instantly, it is a Revenant."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Shade",
@@ -781,7 +946,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "If the ghost does any interaction or event resulting in EMF 2, 3 or 4 in the same room as a player, it is not a Shade."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Spirit",
@@ -798,7 +967,8 @@
         "normal"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Will wait 180s after being incensed before attempting to hunt again, instead of the standard 90s.",
       "behaviors": [
@@ -807,7 +977,12 @@
           "prefix": "Tell (Definitive): ",
           "text": "If you Smudge the ghost and it hunts before 3 minutes, it is not a Spirit."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes",
+        "smudge-hunt": "yes"
+      }
     },
     {
       "name": "Thaye",
@@ -848,7 +1023,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "If it has LOS speedup during a hunt, it is not a Thaye."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "yes",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "The Mimic",
@@ -904,12 +1083,13 @@
         "fast"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
-      "tell": "TELLS\n• Can do 2 interactions at the same time, one within its standard radius and the other in its extended radius.\n• Ghost speed during hunts will be either 1.5m/s (Main) or 1.9m/s (Decoy).\n\nBEHAVIORS\n• Triggering motion sensors, stepping in salt, and spirit box responses only occur at its physical main location.",
+      "tell": "TELLS\n• Can do 2 interactions at the same time, one within its standard radius and the other in its extended radius.\n• Ghost speed during hunts will be either 1.5m/s (Main) or 1.9m/s (Decoy).\n\nBEHAVIORS\n• Triggering motion sensors, stepping in salt, and spirit box responses only occur at its physical main location.\n\nHUNT SPEED\n• With line of sight both speed up like a normal ghost, then keep their difference: up to 2.61m/s (Main) and 3.01m/s (Decoy).",
       "speedGraph": {
         "base": 1.5,
-        "max": 2.475,
+        "max": 2.605,
         "timeToMax": 13
       },
       "behaviors": [
@@ -918,7 +1098,11 @@
           "prefix": "Tell (Behavior): ",
           "text": "If the ghost alters between 1.5m/s and 1.9m/s, it is likely The Twins (the Obambo has very similar speeds, check your Obambo timer)."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Wraith",
@@ -935,7 +1119,8 @@
         "normal"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Will not touch nor interact with salt in any way.\n• Can teleport to a random player, leaving EMF 2 or EMF 5 at their new location.\n\nABILITIES\n• Will not be slowed down by tier 3 salt during a hunt.\n• Walks back to their favorite room after teleporting.",
       "behaviors": [
@@ -949,7 +1134,12 @@
           "prefix": "Tell (Definitive): ",
           "text": "If during a hunt or event you see the ghost walk through Salt without disturbing it, it is a Wraith (watch out for enraged Gallu)."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "salt-stepped": "yes",
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Yokai",
@@ -968,7 +1158,8 @@
       "canHunt": [
         "veryearly",
         "early",
-        "normal"
+        "normal",
+        "late"
       ],
       "tell": "TELLS\n• Hearing/detection distance is 2.5m and less during hunts.\n• Talking in the same room as a Yokai greatly angers it, causing it to hunt up to 80% average sanity.\n\nBEHAVIORS\n• Will start events at 2.5m from the music box instead of the standard 5m.\n• Ends music box event when the head of the ghost is 0.5m away from the music box instead of the standard 1m.\n• More active when talking near it.",
       "behaviors": [
@@ -977,7 +1168,11 @@
           "prefix": "Tell (Definitive): ",
           "text": "If during the hunt, the ghost appears to be deaf and doesn't come to you when you speak or press the radio button when within the usual detection range, it is a Yokai."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     },
     {
       "name": "Yurei",
@@ -994,9 +1189,10 @@
         "normal"
       ],
       "canHunt": [
-        "normal"
+        "normal",
+        "late"
       ],
-      "tell": "TELLS\n• Only ghost that can close or interact with an exit door outside of a hunt/event.\n• Incensing the ghost will trap the ghost in its room for the duration of the incense effect (90s).\n\nBEHAVIORS\n• Must fully open / shut a door when doing door interactions (outside of a hunt).\n• Cannot give DOTS evidence while under the effects of an incense.\n\nABILITIES\n• Can shut a door and drop sanity of nearby players by 15%.",
+      "tell": "TELLS\n• Only ghost that can close or interact with an exit door outside of a hunt/event.\n• Incensing the ghost will trap the ghost in its room for the duration of the incense effect (90s).\n\nBEHAVIORS\n• Must fully open / shut a door when doing door interactions (outside of a hunt).\n• Cannot give DOTS evidence while under the effects of an incense.\r\n• Interactions with doors are faster than other ghosts\n\nABILITIES\n• Can shut a door and drop sanity of nearby players by 15%.",
       "behaviors": [
         {
           "type": "ruleout",
@@ -1008,7 +1204,12 @@
           "prefix": "Tell (Definitive): ",
           "text": "If you Smudge the ghost and it triggers a motion sensor or steps in Salt outside of the ghost room before 90s passes, it is not a Yurei."
         }
-      ]
+      ],
+      "ruledOutBy": {
+        "door-part-way": "yes",
+        "los-speedup": "no",
+        "hunt-ended-hiding": "yes"
+      }
     }
   ]
 }

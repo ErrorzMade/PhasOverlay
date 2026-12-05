@@ -12,39 +12,29 @@ namespace PhasOverlay
     public partial class SettingsWindow : Window
     {
         private MainWindow _overlay;
-        private string _configPath;
-        private bool _isFirstRun;
         private bool _isLoaded = false;
 
-        private Button _activeBindButton = null;
+        private Button? _activeBindButton;
 
-        public SettingsWindow(MainWindow overlay, bool isFirstRun)
+        public SettingsWindow(MainWindow overlay)
         {
             InitializeComponent();
             this.Topmost = true;
 
             _overlay = overlay;
-            _isFirstRun = isFirstRun;
 
             var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
             VersionLabel.Text = v != null ? $"v{v.Major}.{v.Minor}.{v.Build}" : "";
 
-            string appDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PhasOverlay");
-            _configPath = Path.Combine(appDataFolder, "settings.txt");
-
-            if (_overlay.SpeedMultiplierSetting == 0.5) SpeedCombo.SelectedIndex = 0;
-            else if (_overlay.SpeedMultiplierSetting == 0.75) SpeedCombo.SelectedIndex = 1;
-            else if (_overlay.SpeedMultiplierSetting == 1.0) SpeedCombo.SelectedIndex = 2;
-            else if (_overlay.SpeedMultiplierSetting == 1.25) SpeedCombo.SelectedIndex = 3;
-            else if (_overlay.SpeedMultiplierSetting == 1.5) SpeedCombo.SelectedIndex = 4;
-            else SpeedCombo.SelectedIndex = 2;
-
-            CmbPosition.SelectedIndex = _overlay.OverlayPosition;
+            BuildPositionSpots();
             PopulateDisplays();
             OpacitySlider.Value = _overlay.BgOpacity;
             ScaleSlider.Value = _overlay.OverlayScale.ScaleX;
 
             VolumeSlider.Value = _overlay.MasterVolume;
+            ChkDiscord.IsChecked = _overlay.DiscordStatusEnabled;
+            (PossessionIcons.Tinted ? RbIconsTinted : RbIconsSolid).IsChecked = true;
+            ShowIconPreviews();
 
             UpdateVolumeLabel();
             UpdateSliderLabels();
@@ -52,24 +42,54 @@ namespace PhasOverlay
             SyncModuleRows();
 
             RefreshBindVisuals();
-
-            // Seed the match combos from the overlay's already-loaded (and migrated) values.
-            RefreshWeeklyComboItem();
-            MapCombo.SelectedIndex = Math.Clamp(_overlay.MapSizeIndex, 0, 2);
-            CmbCustomDuration.SelectedIndex = Math.Clamp(_overlay.CustomDurationIndex, 0, 2);
-            CmbDifficulty.SelectedIndex = Math.Clamp(_overlay.DifficultyIndex, 0, MainWindow.DiffCustom);
+            BuildThemeCards();
+            ThemeService.ThemesReloaded += BuildThemeCards;
+            ThemeService.Changed += SyncThemePicker;
+            ThemeService.Changed += ShowIconPreviews;
+#if PORTABLE
+            NavUpdates.Content = "About";
+            BtnCheckUpdates.Visibility = Visibility.Collapsed;
+#else
+            _overlay.UpdateStateChanged += RefreshUpdatesPage;
+            this.Activated += (s, e) => RefreshUpdatesPage();
+#endif
+            this.Closed += (s, e) =>
+            {
+                ThemeService.ThemesReloaded -= BuildThemeCards;
+                ThemeService.Changed -= SyncThemePicker;
+                ThemeService.Changed -= ShowIconPreviews;
+#if !PORTABLE
+                _overlay.UpdateStateChanged -= RefreshUpdatesPage;
+#endif
+            };
+            RefreshUpdatesPage();
 
             _isLoaded = true;
-            Difficulty_SelectionChanged(null, null);
-            InitializeLinkSync();
 
-            this.Loaded += (s, e) => DisplayService.CenterOn(this, _overlay.DisplayIndex);
-            _overlay.WeeklyDataStateChanged += OnWeeklyDataStateChanged;
-            this.Closed += (s, e) => _overlay.WeeklyDataStateChanged -= OnWeeklyDataStateChanged;
+            WindowFit.Attach(this, () => _overlay.DisplayIndex);
         }
 
-        /// <summary>Fills the display list. The picker hides on a single-display machine, but the
-        /// section header stays since it also covers the mode toggles below it.</summary>
+        private void MapIcons_Checked(object sender, RoutedEventArgs e)
+        {
+            if (!_isLoaded) return;
+            PossessionIcons.Tinted = RbIconsTinted.IsChecked == true;
+        }
+
+        private void ShowIconPreviews()
+        {
+            const double glyph = 18;
+            string item = PossessionIcons.Items.FirstOrDefault(i => i.Equals("Ouija Board", System.StringComparison.OrdinalIgnoreCase))
+                          ?? PossessionIcons.Items.FirstOrDefault() ?? "";
+            foreach (var (image, tinted) in new[] { (ImgIconsSolid, false), (ImgIconsTinted, true) })
+            {
+                image.Source = PossessionIcons.For(item, glyph, tinted);
+                image.Width = image.Height = PossessionIcons.Extent(glyph);
+                image.Margin = PossessionIcons.Overhang(glyph, glyph);
+                RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+            }
+        }
+
+        /// <summary>Fills the display list. The row hides on a single-display machine.</summary>
         private void PopulateDisplays()
         {
             var displays = DisplayService.GetDisplays();
@@ -82,7 +102,23 @@ namespace PhasOverlay
             if (idx < 0 || idx >= displays.Count) idx = DisplayService.PrimaryIndex();
             CmbDisplay.SelectedIndex = idx;
 
-            CmbDisplay.Visibility = displays.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            foreach (var (combo, chosen) in new[] { (CmbEvidenceDisplay, _overlay.EvidenceDisplay), (CmbMapDisplay, _overlay.MapDisplay) })
+            {
+                combo.Items.Clear();
+                combo.Items.Add(new ComboBoxItem { Content = "Same as Overlay" });
+                foreach (var d in displays) combo.Items.Add(new ComboBoxItem { Content = d.Label });
+                combo.SelectedIndex = chosen >= 0 && chosen < displays.Count ? chosen + 1 : 0;
+            }
+
+            DisplayRows.Visibility = displays.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void WindowDisplay_Changed(object sender, SelectionChangedEventArgs e)
+        {
+            if (!_isLoaded || _overlay == null) return;
+            _overlay.EvidenceDisplay = CmbEvidenceDisplay.SelectedIndex - 1;
+            _overlay.MapDisplay = CmbMapDisplay.SelectedIndex - 1;
+            _overlay.ApplyWindowDisplays();
         }
 
         private void Display_Changed(object sender, SelectionChangedEventArgs e)
@@ -90,35 +126,9 @@ namespace PhasOverlay
             if (!_isLoaded || _overlay == null || CmbDisplay.SelectedIndex < 0) return;
 
             _overlay.ApplyDisplayChange(CmbDisplay.SelectedIndex);
+            _overlay.ApplyWindowDisplays();
             _overlay.LastSettingsPreviewTime = DateTime.Now;
             _overlay.RefreshCompactModeVisuals(true);
-        }
-
-        /// <summary>Shows the Weekly combo item with its label only when a weekly is cached.</summary>
-        private void RefreshWeeklyComboItem()
-        {
-            var w = WeeklyDataService.GetWeekly();
-            if (w != null)
-            {
-                ItemWeekly.Content = w.Label;
-                ItemWeekly.ToolTip = w.Tooltip;
-                ItemWeekly.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                ItemWeekly.Content = "Weekly";
-                ItemWeekly.ToolTip = null;
-                ItemWeekly.Visibility = Visibility.Collapsed;
-            }
-        }
-
-        private void OnWeeklyDataStateChanged(WeeklyUpdateResult result)
-        {
-            if (result != WeeklyUpdateResult.Updated) return;
-
-            RefreshWeeklyComboItem();
-            if (CmbDifficulty.SelectedIndex == MainWindow.DiffWeekly && LinkRoom?.IsLinked != true)
-                Difficulty_SelectionChanged(null, null);
         }
 
         private void TitleBar_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -131,33 +141,13 @@ namespace PhasOverlay
 
         private void UpdateVolumeLabel()
         {
-            if (VolumeLabel != null)
-            {
-                VolumeLabel.Text = $"Volume ({Math.Round(VolumeSlider.Value * 100)}%)";
-            }
+            if (VolumeValueLabel != null) VolumeValueLabel.Text = $"{Math.Round(VolumeSlider.Value * 100)}%";
         }
 
         private void UpdateSliderLabels()
         {
             if (ScaleValueLabel != null) ScaleValueLabel.Text = $"{Math.Round(ScaleSlider.Value * 100)}%";
             if (OpacityValueLabel != null) OpacityValueLabel.Text = $"{Math.Round(OpacitySlider.Value * 100)}%";
-        }
-
-        private static readonly string[] HuntTierNames = { "Low", "Med", "High" };
-
-        /// <summary>Shows the resolved hunt-length tier for a preset; Custom uses its own combo.</summary>
-        private void UpdateHuntTierLabel()
-        {
-            if (HuntTierLabel == null) return;
-
-            if (CmbDifficulty.SelectedIndex == MainWindow.DiffCustom) // Custom uses the HUNT DURATION combo instead
-            {
-                HuntTierLabel.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            HuntTierLabel.Visibility = Visibility.Visible;
-            HuntTierLabel.Text = $"Hunt duration: {HuntTierNames[Math.Clamp(GetResolvedDurationIndex(), 0, 2)]}";
         }
 
         private void Tab_Checked(object sender, RoutedEventArgs e)
@@ -176,41 +166,31 @@ namespace PhasOverlay
             }
         }
 
-        private void OpenHotkeys_Click(object sender, RoutedEventArgs e)
+        private void Nav_Checked(object sender, RoutedEventArgs e)
         {
-            HotkeysModalOverlay.Visibility = Visibility.Visible;
+            if (PageGeneral == null) return;
+
+            CancelBinding();
+            if (sender == NavModules) SyncModuleRows();
+            if (sender == NavUpdates) RefreshUpdatesPage();
+            if (sender == NavTutorials) BuildTutorialsPage();
+
+            PageGeneral.Visibility = NavGeneral.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            PageThemes.Visibility = NavThemes.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            PageOverlay.Visibility = NavOverlay.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            PageModules.Visibility = NavModules.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            PageHotkeys.Visibility = NavHotkeys.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            PageTutorials.Visibility = NavTutorials.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+            PageUpdates.Visibility = NavUpdates.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        private void OpenModules_Click(object sender, RoutedEventArgs e)
+        private void CancelBinding()
         {
-            SyncModuleRows();
-            ModulesModalOverlay.Visibility = Visibility.Visible;
+            if (_activeBindButton == null) return;
+            _activeBindButton.Foreground = ThemeService.Brush("#CCCCCC");
+            _activeBindButton = null;
+            RefreshBindVisuals();
         }
-
-        private void CloseModules_Click(object sender, RoutedEventArgs e)
-        {
-            ModulesModalOverlay.Visibility = Visibility.Collapsed;
-        }
-
-        private void ModulesModalOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-            => CloseModules_Click(sender, e);
-
-        /// <summary>Both modals: a click on the card itself must not reach the scrim behind it.</summary>
-        private void ModalContent_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
-
-        private void CloseHotkeys_Click(object sender, RoutedEventArgs e)
-        {
-            if (_activeBindButton != null)
-            {
-                _activeBindButton.Foreground = (Brush)new BrushConverter().ConvertFromString("#CCCCCC");
-                _activeBindButton = null;
-                RefreshBindVisuals();
-            }
-            HotkeysModalOverlay.Visibility = Visibility.Collapsed;
-        }
-
-        private void HotkeysModalOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-            => CloseHotkeys_Click(sender, e);
 
         private void RefreshBindVisuals()
         {
@@ -249,9 +229,9 @@ namespace PhasOverlay
         {
             if (_activeBindButton != null) RefreshBindVisuals();
 
-            _activeBindButton = sender as Button;
+            _activeBindButton = (Button)sender;
             _activeBindButton.Content = "[ PRESS ANY KEY ]";
-            _activeBindButton.Foreground = (Brush)new BrushConverter().ConvertFromString("#FF5555");
+            _activeBindButton.Foreground = ThemeService.Brush("#FF5555");
         }
 
         private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -262,7 +242,7 @@ namespace PhasOverlay
 
             if (e.Key == Key.Escape)
             {
-                _activeBindButton.Foreground = (Brush)new BrushConverter().ConvertFromString("#CCCCCC");
+                _activeBindButton.Foreground = ThemeService.Brush("#CCCCCC");
                 _activeBindButton = null;
                 RefreshBindVisuals();
                 return;
@@ -278,14 +258,14 @@ namespace PhasOverlay
             int newVkCode = KeyInterop.VirtualKeyFromKey(key);
             if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0) newVkCode |= MainWindow.ShiftFlag;
 
-            string bindTarget = _activeBindButton.Tag.ToString();
+            string bindTarget = _activeBindButton.Tag.ToString()!;
 
             if (_overlay != null)
             {
                 _overlay.SyncKeybind(bindTarget, newVkCode);
             }
 
-            _activeBindButton.Foreground = (Brush)new BrushConverter().ConvertFromString("#CCCCCC");
+            _activeBindButton.Foreground = ThemeService.Brush("#CCCCCC");
             _activeBindButton = null;
             RefreshBindVisuals();
         }
@@ -296,7 +276,7 @@ namespace PhasOverlay
             {
                 if (_activeBindButton != null)
                 {
-                    _activeBindButton.Foreground = (Brush)new BrushConverter().ConvertFromString("#CCCCCC");
+                    _activeBindButton.Foreground = ThemeService.Brush("#CCCCCC");
                     _activeBindButton = null;
                 }
 
@@ -305,127 +285,11 @@ namespace PhasOverlay
             }
         }
 
-        private void Difficulty_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (!_isLoaded || ColDifficulty == null) return;
-
-            // Only Custom exposes the HUNT DURATION combo.
-            if (CmbDifficulty.SelectedIndex == MainWindow.DiffCustom)
-            {
-                ColDifficulty.Width = new GridLength(1, GridUnitType.Star);
-                ColCustomGap.Width = new GridLength(10);
-                ColCustomDur.Width = new GridLength(1, GridUnitType.Star);
-                PanelCustomDuration.Visibility = Visibility.Visible;
-                if (CmbCustomDuration.SelectedIndex == -1) CmbCustomDuration.SelectedIndex = 1;
-            }
-            else
-            {
-                ColDifficulty.Width = new GridLength(1, GridUnitType.Star);
-                ColCustomGap.Width = new GridLength(0);
-                ColCustomDur.Width = new GridLength(0);
-                if (PanelCustomDuration != null) PanelCustomDuration.Visibility = Visibility.Collapsed;
-            }
-
-            if (CmbDifficulty.SelectedIndex == MainWindow.DiffWeekly)
-            {
-                var w = WeeklyDataService.GetWeekly();
-                if (w != null) _overlay.ActiveWeekly = w;
-                else { CmbDifficulty.SelectedIndex = 4; return; }
-            }
-            else
-            {
-                _overlay.ActiveWeekly = null;
-            }
-
-            ApplyDifficultyLocks();
-            UpdateHuntTierLabel();
-            SilentUpdate_Trigger(null, null);
-        }
-
-        /// <summary>Speed is editable only on Custom (presets/Weekly are fixed at their values);
-        /// map is locked only on Weekly.</summary>
-        private void ApplyDifficultyLocks()
-        {
-            if (SpeedCombo == null) return;
-
-            bool custom = CmbDifficulty.SelectedIndex == MainWindow.DiffCustom;
-            bool weekly = CmbDifficulty.SelectedIndex == MainWindow.DiffWeekly;
-
-            SpeedCombo.IsEnabled = custom;
-            SpeedCombo.Opacity = custom ? 1.0 : 0.5;
-
-            MapCombo.IsEnabled = !weekly;
-            MapCombo.Opacity = weekly ? 0.5 : 1.0;
-
-            if (weekly && _overlay.ActiveWeekly != null)
-            {
-                MapCombo.SelectedIndex = Math.Clamp(_overlay.ActiveWeekly.MapSizeIndex, 0, 2);
-                int si = WeeklyDataService.SpeedToIndex(_overlay.ActiveWeekly.GhostSpeed);
-                SpeedCombo.SelectedIndex = si >= 0 ? si : 2;
-            }
-            else if (!custom && SpeedCombo.SelectedIndex != 2)
-            {
-                SpeedCombo.SelectedIndex = 2;
-            }
-        }
-
-        private int GetResolvedDurationIndex()
-        {
-            int diffIdx = CmbDifficulty.SelectedIndex;
-            if (diffIdx == 0) return 0;
-            if (diffIdx == 1) return 1;
-            if (diffIdx >= 2 && diffIdx <= 4) return 2;
-            if (diffIdx == MainWindow.DiffWeekly) return _overlay.ResolveHuntTier();
-            if (diffIdx == MainWindow.DiffCustom) return CmbCustomDuration.SelectedIndex >= 0 ? CmbCustomDuration.SelectedIndex : 1;
-            return 1;
-        }
-
-        private void SilentUpdate_Trigger(object sender, SelectionChangedEventArgs e)
-        {
-            if (!_isLoaded || _overlay == null) return;
-            if (LinkOwnsMatchSettings()) return;
-
-            if (CmbDifficulty.SelectedIndex == MainWindow.DiffWeekly && _overlay.ActiveWeekly != null)
-            {
-                _overlay.ApplyWeekly(_overlay.ActiveWeekly);
-                _overlay.NotifyMatchSettingsChanged();
-                return;
-            }
-
-            double[,] huntTimes = new double[,] {
-                { 15.0, 30.0, 40.0 },
-                { 20.0, 40.0, 50.0 },
-                { 30.0, 50.0, 60.0 }
-            };
-
-            int durIdx = GetResolvedDurationIndex();
-            int mapIdx = MapCombo.SelectedIndex >= 0 ? MapCombo.SelectedIndex : 0;
-
-            _overlay.BaseHuntDuration = huntTimes[durIdx, mapIdx];
-            _overlay.MapSizeIndex = mapIdx;
-            _overlay.DifficultyIndex = CmbDifficulty.SelectedIndex >= 0 ? CmbDifficulty.SelectedIndex : 1;
-            _overlay.CustomDurationIndex = CmbCustomDuration.SelectedIndex >= 0 ? CmbCustomDuration.SelectedIndex : 1;
-
-            if (SpeedCombo.SelectedIndex == 0) _overlay.SpeedMultiplierSetting = 0.5;
-            else if (SpeedCombo.SelectedIndex == 1) _overlay.SpeedMultiplierSetting = 0.75;
-            else if (SpeedCombo.SelectedIndex == 2) _overlay.SpeedMultiplierSetting = 1.0;
-            else if (SpeedCombo.SelectedIndex == 3) _overlay.SpeedMultiplierSetting = 1.25;
-            else if (SpeedCombo.SelectedIndex == 4) _overlay.SpeedMultiplierSetting = 1.5;
-
-            _overlay.NotifyMatchSettingsChanged();
-        }
-
         private void PreviewUpdate_Trigger(object sender, RoutedEventArgs e)
         {
             if (!_isLoaded || _overlay == null) return;
 
             _overlay.LastSettingsPreviewTime = DateTime.Now;
-
-            if (CmbPosition.SelectedIndex >= 0)
-            {
-                _overlay.OverlayPosition = CmbPosition.SelectedIndex;
-                _overlay.RefreshCompactModeVisuals(true);
-            }
 
             _overlay.BgOpacity = OpacitySlider.Value;
             _overlay.OverlayScale.ScaleX = ScaleSlider.Value;
@@ -520,6 +384,50 @@ namespace PhasOverlay
             UpdateVolumeLabel();
         }
 
+        private void RefreshUpdatesPage()
+        {
+#if !PORTABLE
+            var state = _overlay.UpdateState;
+            UpdateStatusLabel.Text = state switch
+            {
+                AppUpdateState.Checking => "Checking for updates",
+                AppUpdateState.UpToDate => "Up to date",
+                AppUpdateState.Available => $"{_overlay.AvailableUpdate} is available",
+                AppUpdateState.Failed => "Couldn't check for updates",
+                _ => ""
+            };
+            UpdateStatusLabel.Visibility = UpdateStatusLabel.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+            BtnCheckUpdates.IsEnabled = state != AppUpdateState.Checking;
+
+            var skipped = UpdateService.GetSkippedVersion();
+            bool showSkipped = skipped != null && skipped > UpdateService.CurrentVersion;
+            SkippedVersionRun.Text = showSkipped ? $"v{skipped!.Major}.{skipped.Minor}.{skipped.Build}" : "";
+            SkippedRow.Visibility = showSkipped ? Visibility.Visible : Visibility.Collapsed;
+#endif
+        }
+
+#if PORTABLE
+        private void CheckUpdates_Click(object sender, RoutedEventArgs e) { }
+        private void UndoSkip_Click(object sender, RoutedEventArgs e) { }
+#else
+        private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+        {
+            await _overlay.CheckForUpdatesNowAsync();
+            RefreshUpdatesPage();
+        }
+
+        private void UndoSkip_Click(object sender, RoutedEventArgs e)
+        {
+            UpdateService.ClearSkippedVersion();
+            RefreshUpdatesPage();
+        }
+#endif
+
+        private void Discord_Click(object sender, RoutedEventArgs e)
+        {
+            _overlay.SetDiscordStatus(ChkDiscord.IsChecked == true);
+        }
+
         private void TestAudio_Click(object sender, RoutedEventArgs e)
         {
             if (_overlay != null)
@@ -530,17 +438,12 @@ namespace PhasOverlay
 
         private void SaveSettingsData()
         {
-            // Match settings come from the overlay, never this window's combos. While linked the
-            // room owns them, and closing a stale window must not roll them back.
+            // Match settings come from the overlay. While linked the room owns them.
             int finalDurIdx = _overlay.ResolveHuntTier();
             int diffIdx = _overlay.DifficultyIndex;
             int customDurIdx = _overlay.CustomDurationIndex;
             int mapIdx = _overlay.MapSizeIndex;
             int speedIdx = MainWindow.SpeedMultiplierToIndex(_overlay.SpeedMultiplierSetting);
-            int posIdx = CmbPosition.SelectedIndex >= 0 ? CmbPosition.SelectedIndex : 1; // Default to Center
-
-            string appDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PhasOverlay");
-            Directory.CreateDirectory(appDataFolder);
 
             string[] lines = {
                 "[Game Settings]",
@@ -553,14 +456,17 @@ namespace PhasOverlay
                 $"EvidenceLimit={_overlay.EvidenceLimit}",
                 "",
                 "[Overlay Display]",
-                $"Position={posIdx}",
+                $"Position={_overlay.OverlayPosition}",
+                $"EvidenceSpot={_overlay.EvidencePosition}",
                 $"Display={(CmbDisplay.SelectedIndex >= 0 ? CmbDisplay.SelectedIndex : DisplayService.PrimaryIndex())}",
-                $"Opacity={OpacitySlider.Value}",
-                $"Scale={ScaleSlider.Value}",
+                $"EvidenceDisplay={_overlay.EvidenceDisplay}",
+                $"MapDisplay={_overlay.MapDisplay}",
+                $"Opacity={SettingsFile.Number(OpacitySlider.Value)}",
+                $"Scale={SettingsFile.Number(ScaleSlider.Value)}",
                 $"ModuleModes={_overlay.ModuleModesString()}",
                 "",
                 "[Audio]",
-                $"Volume={VolumeSlider.Value}",
+                $"Volume={SettingsFile.Number(VolumeSlider.Value)}",
                 "",
                 "[Keybinds]",
                 $"KeySmudge={_overlay.KeySmudge}",
@@ -586,10 +492,7 @@ namespace PhasOverlay
                 $"KeyEv7={_overlay.KeyEv7}"
             };
 
-            lock (MainWindow.SettingsFileGate)
-            {
-                File.WriteAllLines(_configPath, lines);
-            }
+            SettingsFile.Write(lines);
         }
 
         // The Settings hotkey closes this window without either button, so saving also runs on close.
@@ -599,7 +502,7 @@ namespace PhasOverlay
         {
             if (_saved) return;
             _saved = true;
-            try { SaveSettingsData(); } catch { }
+            try { SaveSettingsData(); } catch (Exception ex) { AppLog.Error("Saving settings failed", ex); }
         }
 
         protected override void OnClosed(EventArgs e)
@@ -611,12 +514,6 @@ namespace PhasOverlay
         private void CloseButton_Click(object sender, RoutedEventArgs e)
         {
             SaveOnce();
-
-            if (_isFirstRun)
-            {
-                string currentKey = FormatKeyName(_overlay.KeySettings);
-                MessageBox.Show($"Settings saved!\n\nPress [ {currentKey} ] at any time to reopen this menu.", "Setup Complete", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
 
             this.Close();
         }

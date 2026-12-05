@@ -1,0 +1,22 @@
+{
+  "name": "Pride",
+  "group": "pride",
+  "order": 0,
+  "colors": {
+    "accent": "#FFC23D",
+    "stripe": ["#E40303", "#FF8C00", "#FFED00", "#008026", "#004DFF", "#A30ABC"],
+    "background": "#100F14",
+    "panel": "#1B1A21",
+    "border": "#302D3A",
+    "text": "#EEEAF5",
+    "textDim": "#ADA8B8"
+  },
+  "gradients": {
+    "windowBackground": ["#F2241008", "#F20F0E14", "#F21A0B24"],
+    "panelBackground": ["#FF28110A", "#FF0E0D12", "#FF1C0B28"],
+    "accentFill": ["#FFFF5A36", "#FFFF8C00", "#FFFFED00", "#FF2ECC71", "#FF4D8BFF", "#FFA34FD6"],
+    "outline": ["#FFE40303", "#FFFF8C00", "#FFFFED00", "#FF008026", "#FF004DFF", "#FFA30ABC"],
+    "divider": ["#00E40303", "#99FF8C00", "#99FFED00", "#99008026", "#99004DFF", "#00A30ABC"],
+    "headline": ["#FFFF8C00", "#FFFFED00", "#FF4D8BFF"]
+  }
+}

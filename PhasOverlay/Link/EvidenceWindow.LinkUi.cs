@@ -214,7 +214,7 @@ namespace PhasOverlay
             LinkStatusText.Visibility = text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             LinkStatusText.Foreground = problem
                 ? (Brush)FindResource("DangerBrush")
-                : new SolidColorBrush(Color.FromRgb(0xAA, 0xAA, 0xAA));
+                : ThemeService.Brush("#FFAAAAAA");
         }
 
         /// <summary>Repaints the chip, the panel and the roster from the coordinator.</summary>
@@ -268,13 +268,14 @@ namespace PhasOverlay
                 {
                     LinkStatus.Connected => (Brush)FindResource("AccentBrush"),
                     LinkStatus.Connecting or LinkStatus.Creating or LinkStatus.Reconnecting =>
-                        new SolidColorBrush(Color.FromRgb(0xFF, 0xC1, 0x07)),
+                        ThemeService.Brush("#FFFFC107"),
                     LinkStatus.Error => (Brush)FindResource("DangerBrush"),
-                    _ => new SolidColorBrush(Color.FromRgb(0x66, 0x66, 0x66))
+                    _ => ThemeService.Brush("#FF666666")
                 };
             }
             if (label != null)
                 label.Text = link.Status == LinkStatus.Connected ? link.RoomCode : "LINK";
+            BtnLink.Tag = link.Status == LinkStatus.Connected ? "on" : null;
         }
 
         private string _linkNotice = "";

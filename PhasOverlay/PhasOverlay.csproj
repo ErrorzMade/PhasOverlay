@@ -8,7 +8,12 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>phasicon.ico</ApplicationIcon>
-    <Version>1.3.0</Version>
+    <Version>1.4.0</Version>
+    <StartupObject>PhasOverlay.Program</StartupObject>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Portable)' == 'true'">
+    <DefineConstants>$(DefineConstants);PORTABLE</DefineConstants>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -23,6 +28,12 @@
 
   <ItemGroup>
     <PackageReference Include="System.Speech" Version="10.0.9" />
+    <PackageReference Include="Velopack" Version="1.2.161" Condition="'$(Portable)' != 'true'" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(Portable)' == 'true'">
+    <Compile Remove="AppUpdater.cs;UpdateService.cs;UpdateWindow.xaml.cs" />
+    <Page Remove="UpdateWindow.xaml" />
   </ItemGroup>
 
   <ItemGroup>
@@ -31,6 +42,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="maps.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Themes\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
@@ -104,6 +118,7 @@
     </None>
     <None Update="phasicon.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
     </None>
   </ItemGroup>
 

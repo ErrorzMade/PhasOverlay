@@ -22,6 +22,8 @@ namespace PhasOverlay
     {
         public string Item { get; set; } = "";
         public string Icon { get; set; } = "";
+        // Optional. Without it the app's own solid icon for the item is used.
+        public string? SolidIcon { get; set; }
     }
 
     public class MapDto

@@ -8,7 +8,7 @@
 
     <Window.Resources>
         <Style x:Key="SettingLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FFAAAAAA"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FFAAAAAA}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="0,0,0,6"/>
@@ -16,7 +16,7 @@
 
         <!-- The Settings window's module segments, stretched to fill a two way choice. -->
         <Style x:Key="ModeSeg" TargetType="RadioButton">
-            <Setter Property="Foreground" Value="#FF8A8A92"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FF8A8A92}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -29,11 +29,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="seg" Property="Background" Value="#FF2D2D30"/>
+                                <Setter TargetName="seg" Property="Background" Value="{DynamicResource B_FF2D2D30}"/>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="seg" Property="Background" Value="#FFB455FF"/>
-                                <Setter Property="Foreground" Value="#FF151515"/>
+                                <Setter TargetName="seg" Property="Background" Value="{DynamicResource G_accentFill_FFB455FF}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource B_FF151515}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -42,24 +42,24 @@
         </Style>
 
         <Style x:Key="ModernButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#FF2D2D30"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Background" Value="{DynamicResource B_FF2D2D30}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
             <Setter Property="FontSize" Value="15"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="#FF3F3F46" BorderThickness="1">
+                        <Border x:Name="BtnBorder" Background="{TemplateBinding Background}" CornerRadius="6" BorderBrush="{DynamicResource B_FF3F3F46}" BorderThickness="1">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Background" Value="#FF3E3E42"/>
-                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="#FFB455FF"/>
+                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource B_FF3E3E42}"/>
+                                <Setter TargetName="BtnBorder" Property="BorderBrush" Value="{DynamicResource G_outline_FFB455FF}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Background" Value="#FF151515"/>
+                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource B_FF151515}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -67,10 +67,9 @@
             </Setter>
         </Style>
 
-        <!-- Accent primary CTA -->
         <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
-            <Setter Property="Foreground" Value="#FF151515"/>
+            <Setter Property="Background" Value="{DynamicResource G_accentFill_FFB455FF}"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FF151515}"/>
             <Setter Property="FontSize" Value="15"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -82,10 +81,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Background" Value="#FFC581FF"/>
+                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource B_FFC581FF}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="BtnBorder" Property="Background" Value="#FF9B45E0"/>
+                                <Setter TargetName="BtnBorder" Property="Background" Value="{DynamicResource B_FF9B45E0}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -95,7 +94,7 @@
 
         <Style x:Key="SkipButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="Foreground" Value="#FF888888"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FF888888}"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -107,7 +106,7 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Foreground" Value="#FFB455FF"/>
+                                <Setter Property="Foreground" Value="{DynamicResource B_FFB455FF}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -115,10 +114,9 @@
             </Setter>
         </Style>
 
-        <!-- Small keyboard cap for the cheat sheet -->
         <Style x:Key="KeyCap" TargetType="Border">
-            <Setter Property="Background" Value="#FF1C1C1F"/>
-            <Setter Property="BorderBrush" Value="#FF3F3F46"/>
+            <Setter Property="Background" Value="{DynamicResource B_FF1C1C1F}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource B_FF3F3F46}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="CornerRadius" Value="5"/>
             <Setter Property="MinWidth" Value="34"/>
@@ -127,22 +125,15 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="KeyCapText" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FFDDDDDD"/>
+            <Setter Property="Foreground" Value="{DynamicResource B_FFDDDDDD}"/>
             <Setter Property="FontSize" Value="13"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
-        <Style x:Key="KeyRowLabel" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="#FFCCCCCC"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Margin" Value="12,0,0,0"/>
-        </Style>
     </Window.Resources>
 
-    <Border Background="#F2111112" BorderBrush="#FF252528" BorderThickness="1" CornerRadius="8" Margin="12" Effect="{StaticResource PanelShadow}">
+    <Border Background="{DynamicResource G_windowBackground_F2111112}" BorderBrush="{DynamicResource G_outline_FF252528}" BorderThickness="1" CornerRadius="8" Margin="12" Effect="{StaticResource PanelShadow}">
         <Grid Margin="34,30,34,26">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -150,46 +141,53 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- HEADER -->
+            <Grid x:Name="ProgressTrack" Grid.Row="0" Height="3" Margin="0,-14,0,0" VerticalAlignment="Top" Visibility="Hidden" Background="{DynamicResource B_FF2D2D30}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition x:Name="ProgressDone" Width="0*"/>
+                    <ColumnDefinition x:Name="ProgressLeft" Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border Background="{DynamicResource AccentBrush}"/>
+            </Grid>
+
             <StackPanel Grid.Row="0" HorizontalAlignment="Center">
-                <TextBlock Text="PhasOverlay" Foreground="White" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="StepSubtitle" Text="WELCOME" Foreground="#FFB455FF" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
-                <Border Height="3" Width="60" Margin="0,8,0,0" CornerRadius="1.5" HorizontalAlignment="Center" Background="{StaticResource AccentUnderline}"/>
+                <TextBlock Text="PhasOverlay" Foreground="{DynamicResource TextStrongBrush}" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center"/>
+                <TextBlock x:Name="StepSubtitle" Text="WELCOME" Foreground="{DynamicResource B_FFB455FF}" FontSize="12" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                <Border Height="3" Width="60" Margin="0,8,0,0" CornerRadius="1.5" HorizontalAlignment="Center" Background="{DynamicResource AccentUnderline}"/>
             </StackPanel>
 
-            <!-- BODY -->
             <Grid Grid.Row="1" Margin="0,26,0,0">
 
-                <!-- STEP 1: WELCOME -->
                 <StackPanel x:Name="Step1" VerticalAlignment="Center" Visibility="Visible">
-                    <TextBlock Text="👻" FontSize="46" HorizontalAlignment="Center" Margin="0,0,0,6" Foreground="White"/>
-                    <TextBlock Text="Your Investigation Companion" Foreground="White" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                    <TextBlock Text="👻" FontSize="46" HorizontalAlignment="Center" Margin="0,0,0,6" Foreground="{DynamicResource TextStrongBrush}"/>
+                    <TextBlock Text="Your Investigation Companion" Foreground="{DynamicResource TextStrongBrush}" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,12"/>
                     <TextBlock
-                               Foreground="#FFCCCCCC" FontSize="14" TextWrapping="Wrap" TextAlignment="Center" LineHeight="22" MaxWidth="470" HorizontalAlignment="Center" Height="70"><Run Text="PhasOverlay allows you to track hunts, cooldowns, ghost speeds and more to give you a leg up in your investigation. With a robust evidence system, you can identify ghosts quickly and"/><Run Language="en-gb" Text=" stay on top of the ghost."/><LineBreak/><Run Language="en-gb"/></TextBlock>
+                               Foreground="{DynamicResource B_FFCCCCCC}" FontSize="14" TextWrapping="Wrap" TextAlignment="Center" LineHeight="22" MaxWidth="470" HorizontalAlignment="Center" Height="70"><Run Text="PhasOverlay allows you to track hunts, cooldowns, ghost speeds and more to give you a leg up in your investigation. With a robust evidence system, you can identify ghosts quickly and"/><Run Language="en-gb" Text=" stay on top of the ghost."/><LineBreak/><Run Language="en-gb"/></TextBlock>
 
                     <Button Content="GET STARTED" Width="200" Height="46" Margin="0,34,0,0" Style="{StaticResource PrimaryButtonStyle}" Click="NextStep_Click"/>
                     <Button Content="Skip Setup" Style="{StaticResource SkipButtonStyle}" Margin="0,14,0,0" Click="Skip_Click"/>
 
-                    <Border Background="#FF161618" BorderBrush="#FF252528" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,26,0,0" MaxWidth="480" HorizontalAlignment="Center">
+                    <Border Background="{DynamicResource B_FF161618}" BorderBrush="{DynamicResource B_FF252528}" BorderThickness="1" CornerRadius="6" Padding="14,10" Margin="0,26,0,0" MaxWidth="480" HorizontalAlignment="Center">
                         <TextBlock Text="PhasOverlay never reads or touches Phasmophobia. Every timer and tracker is triggered manually by you."
-                                   Foreground="#FF888888" FontSize="11" FontStyle="Italic" TextWrapping="Wrap" TextAlignment="Center"/>
+                                   Foreground="{DynamicResource B_FF888888}" FontSize="11" FontStyle="Italic" TextWrapping="Wrap" TextAlignment="Center"/>
                     </Border>
                 </StackPanel>
 
                 <StackPanel x:Name="StepTeach" VerticalAlignment="Center" Visibility="Collapsed">
-                    <TextBlock x:Name="TeachTitle" Text="" Foreground="White" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
-                    <TextBlock x:Name="TeachBody" Text="" Foreground="#FFCCCCCC" FontSize="14" TextWrapping="Wrap"
+                    <TextBlock x:Name="TeachTitle" Text="" Foreground="{DynamicResource TextStrongBrush}" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                    <TextBlock x:Name="TeachBody" Text="" Foreground="{DynamicResource B_FFCCCCCC}" FontSize="14" TextWrapping="Wrap"
                                TextAlignment="Center" LineHeight="22" MaxWidth="470" HorizontalAlignment="Center"/>
 
-                    <Border x:Name="TeachNoteBox" Background="#FF161618" BorderBrush="#FF252528" BorderThickness="1"
+                    <Border x:Name="TeachNoteBox" Background="{DynamicResource B_FF161618}" BorderBrush="{DynamicResource B_FF252528}" BorderThickness="1"
                             CornerRadius="6" Padding="14,10" Margin="0,18,0,0" MaxWidth="480" HorizontalAlignment="Center" Visibility="Collapsed">
-                        <TextBlock x:Name="TeachNote" Text="" Foreground="#FF999999" FontSize="11.5" TextWrapping="Wrap" TextAlignment="Center" LineHeight="16"/>
+                        <TextBlock x:Name="TeachNote" Text="" Foreground="{DynamicResource B_FF999999}" FontSize="11.5" TextWrapping="Wrap" TextAlignment="Center" LineHeight="16"/>
                     </Border>
 
-                    <Border x:Name="TeachBox" Background="#14B455FF" BorderBrush="#40B455FF" BorderThickness="1"
+                    <StackPanel x:Name="TeachBoard" Width="500" HorizontalAlignment="Center" Margin="0,18,0,0" Visibility="Collapsed"/>
+
+                    <Border x:Name="TeachBox" Background="{DynamicResource B_14B455FF}" BorderBrush="{DynamicResource B_40B455FF}" BorderThickness="1"
                             CornerRadius="8" Padding="16,12" Margin="0,24,0,0" MaxWidth="500" HorizontalAlignment="Center">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <TextBlock x:Name="TeachHint" Text="" Foreground="#FFDDDDDD" FontSize="14" FontWeight="SemiBold"
+                            <TextBlock x:Name="TeachHint" Text="" Foreground="{DynamicResource B_FFDDDDDD}" FontSize="14" FontWeight="SemiBold"
                                        VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460"/>
                             <Border x:Name="TeachKeyCap" Style="{StaticResource KeyCap}" Margin="10,0,0,0">
                                 <TextBlock x:Name="TeachKeyText" Text="" Style="{StaticResource KeyCapText}"/>
@@ -197,20 +195,21 @@
                             <Border x:Name="TeachKeyCap2" Style="{StaticResource KeyCap}" Margin="8,0,0,0" Visibility="Collapsed">
                                 <TextBlock x:Name="TeachKeyText2" Text="" Style="{StaticResource KeyCapText}"/>
                             </Border>
-                            <TextBlock x:Name="TeachHintTail" Text="" Foreground="#FFDDDDDD" FontSize="14" FontWeight="SemiBold"
+                            <TextBlock x:Name="TeachHintTail" Text="" Foreground="{DynamicResource B_FFDDDDDD}" FontSize="14" FontWeight="SemiBold"
                                        VerticalAlignment="Center" Margin="10,0,0,0"/>
                         </StackPanel>
                     </Border>
 
-                    <TextBlock x:Name="TeachProgressHint" Text="" Foreground="#FF888888" FontSize="11.5" FontWeight="SemiBold"
+                    <TextBlock x:Name="TeachProgressHint" Text="" Foreground="{DynamicResource B_FF888888}" FontSize="11.5" FontWeight="SemiBold"
                                HorizontalAlignment="Center" Margin="0,10,0,0" Visibility="Collapsed"/>
+
+                    <Button Content="Skip This Tutorial" Style="{StaticResource SkipButtonStyle}" HorizontalAlignment="Center" Margin="0,16,0,0" Click="SkipLesson_Click"/>
                 </StackPanel>
 
-                <!-- STEP 3: PREFERENCES -->
                 <StackPanel x:Name="Step3" VerticalAlignment="Top" Visibility="Collapsed">
-                    <TextBlock Text="Your Setup" Foreground="White" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,4"/>
+                    <TextBlock Text="Your Setup" Foreground="{DynamicResource TextStrongBrush}" FontSize="19" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,0,0,4"/>
                     <TextBlock Text="Tune it to your preferences. You can change all of this later from Settings."
-                               Foreground="#FFCCCCCC" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="480" HorizontalAlignment="Center" Margin="0,0,0,22"/>
+                               Foreground="{DynamicResource B_FFCCCCCC}" FontSize="13" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="480" HorizontalAlignment="Center" Margin="0,0,0,22"/>
 
                     <Grid Width="520" HorizontalAlignment="Center">
                         <Grid.ColumnDefinitions>
@@ -288,7 +287,7 @@
                             <Slider x:Name="SldOpacity" Minimum="0" Maximum="1" Value="0.8" TickFrequency="0.05" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" ValueChanged="SldOpacity_ValueChanged" Margin="0,0,0,18"/>
 
                             <TextBlock Text="OVERLAY MODULES" Style="{StaticResource SettingLabel}"/>
-                            <Border Background="#FF1C1C1F" CornerRadius="15" Padding="3">
+                            <Border Background="{DynamicResource B_FF1C1C1F}" CornerRadius="15" Padding="3">
                                 <UniformGrid Columns="2">
                                     <RadioButton x:Name="RbModulesAuto" GroupName="SetupModules" Content="Auto Hide" IsChecked="True"
                                                  Style="{StaticResource ModeSeg}" Checked="ModulePreset_Checked"/>
@@ -300,7 +299,7 @@
                     </Grid>
 
                     <Border Width="520" HorizontalAlignment="Center" Margin="0,18,0,0"
-                            Background="#FF161618" BorderBrush="#FF35353A" BorderThickness="1"
+                            Background="{DynamicResource B_FF161618}" BorderBrush="{DynamicResource B_FF35353A}" BorderThickness="1"
                             CornerRadius="7" Padding="14,11">
                         <Grid>
                             <Grid.ColumnDefinitions>
@@ -309,9 +308,9 @@
                             </Grid.ColumnDefinitions>
 
                             <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock Text="SETTINGS SHORTCUT" Foreground="#FFB455FF" FontSize="11" FontWeight="Bold"/>
+                                <TextBlock Text="SETTINGS SHORTCUT" Foreground="{DynamicResource B_FFB455FF}" FontSize="11" FontWeight="Bold"/>
                                 <TextBlock Text="Use this key to reopen Settings after setup."
-                                           Foreground="#FFAAAAAA" FontSize="11.5" Margin="0,3,0,0"/>
+                                           Foreground="{DynamicResource B_FFAAAAAA}" FontSize="11.5" Margin="0,3,0,0"/>
                             </StackPanel>
 
                             <Button x:Name="BtnSetupSettingsKey" Grid.Column="1" Width="176" Height="36"
@@ -323,9 +322,8 @@
                 </StackPanel>
             </Grid>
 
-            <!-- FOOTER -->
             <Grid Grid.Row="2" Margin="0,20,0,0">
-                <TextBlock x:Name="TxtProgress" Text="STEP 1 OF 3" Foreground="#FF55555A" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <TextBlock x:Name="TxtProgress" Text="STEP 1 OF 3" Foreground="{DynamicResource B_FF55555A}" FontSize="11" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
                 <Button x:Name="BtnFinish" Content="FINISH SETUP" Width="180" Height="40" Style="{StaticResource PrimaryButtonStyle}" Click="Finish_Click" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Grid>

@@ -1,0 +1,21 @@
+{
+  "name": "Lesbian",
+  "group": "pride",
+  "colors": {
+    "accent": "#E57AB9",
+    "stripe": ["#D52D00", "#FF9A56", "#FFFFFF", "#D362A4", "#A30262"],
+    "background": "#140B11",
+    "panel": "#21131C",
+    "border": "#3D2234",
+    "text": "#F4E5EE",
+    "textDim": "#BFA4B4"
+  },
+  "gradients": {
+    "windowBackground": ["#F22A1209", "#F2150B11", "#F2260A1C"],
+    "panelBackground": ["#FF2E140A", "#FF140A10", "#FF2C0B20"],
+    "accentFill": ["#FFEF7627", "#FFFF9A56", "#FFD362A4"],
+    "outline": ["#FFD52D00", "#FFFF9A56", "#FFFFFFFF", "#FFD362A4", "#FFA30262"],
+    "divider": ["#00D52D00", "#99FF9A56", "#99FFFFFF", "#99D362A4", "#00A30262"],
+    "headline": ["#FFFF9A56", "#FFE57AB9"]
+  }
+}

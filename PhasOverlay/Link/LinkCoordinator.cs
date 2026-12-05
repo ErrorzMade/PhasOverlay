@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -62,6 +63,9 @@ namespace PhasOverlay.Link
         private string _candidateToken = "";
         private LinkProfile? _profile;
         private TaskCompletionSource<bool>? _roomEnded;
+        private long _openedAt;
+        private long _connectedAt;
+        private int _attemptNumber;
 
         public LinkCoordinator(
             Uri service,
@@ -97,6 +101,10 @@ namespace PhasOverlay.Link
         public string ParticipantId => _profile?.ParticipantId ?? "";
         public bool HasProfile => _profile != null;
 
+        /// <summary>Connection diagnostics, one line per transition. Never a room code, token,
+        /// participant id, address or board state.</summary>
+        public Action<string> Log { get; set; } = message => AppLog.Info("LINK " + message);
+
         public event Action<LinkStateChange>? Changed;
         public event Action<SharedTrackerState>? SnapshotApplied;
         public event Action<IReadOnlyList<RemoteChange>, bool>? PatchApplied;
@@ -113,6 +121,9 @@ namespace PhasOverlay.Link
 
         public bool TrySetCard(string ghost, int value) =>
             TrySend(new JsonObject { ["type"] = "set", ["field"] = "card", ["key"] = ghost, ["value"] = value });
+
+        public bool TrySetCheck(string id, int value) =>
+            TrySend(new JsonObject { ["type"] = "set", ["field"] = "check", ["key"] = id, ["value"] = value });
 
         public bool TryReset() => TrySend(new JsonObject { ["type"] = "reset" });
 
@@ -309,13 +320,17 @@ namespace PhasOverlay.Link
             SetStatus(reconnecting ? LinkStatus.Reconnecting : LinkStatus.Connecting,
                 reconnecting ? "Connection lost. Retrying automatically." : "");
 
+            long started = Stopwatch.GetTimestamp();
             if (!await _client.ConnectAsync(RoomCode, _contentHash, _lifetime.Token))
             {
+                Log($"connect failed attempt={_attemptNumber} after={ElapsedMs(started)}ms reason={_client.LastConnectFailure}");
                 if (scheduleFailure) ScheduleReconnect();
                 return false;
             }
 
             int generation = _client.Generation;
+            _openedAt = Stopwatch.GetTimestamp();
+            Log($"socket open gen={generation} attempt={_attemptNumber} after={ElapsedMs(started)}ms");
             StartSnapshotDeadline(generation);
             if (await IdentifyAsync()) return true;
 
@@ -397,9 +412,11 @@ namespace PhasOverlay.Link
                     lock (_reconnectGate) request = _reconnectRequest;
 
                     int attempt = _reconnectAttempt++;
+                    _attemptNumber = attempt + 1;
                     if (_reconnectDelay == null)
                     {
                         int delay = LinkBackoff.DelayMs(attempt, _jitter.NextDouble());
+                        Log($"retry attempt={_attemptNumber} in={delay}ms");
                         await Task.Delay(delay, token);
                     }
                     else
@@ -437,6 +454,7 @@ namespace PhasOverlay.Link
             {
                 if (generation != _client.Generation) return;
                 CancelSnapshotDeadline(generation);
+                Log($"socket closed gen={generation} code={info.Code} kind={info.Kind} status={Status}{ConnectedFor()}");
                 switch (info.Kind)
                 {
                     case LinkCloseKind.RoomEnded:
@@ -486,6 +504,7 @@ namespace PhasOverlay.Link
                     if (!HasExactKeys(message, "type", "reason")
                         || !TryString(message, "reason", out string reason)
                         || reason is not ("host_left" or "inactive")) return;
+                    Log($"room ended reason={reason}");
                     _roomEnded?.TrySetResult(true);
                     _storage.SaveHostToken(RoomCode, null);
                     Fail("The room ended.");
@@ -506,6 +525,9 @@ namespace PhasOverlay.Link
             if (state == null) return;
 
             CancelSnapshotDeadline();
+            _connectedAt = Stopwatch.GetTimestamp();
+            Log($"snapshot gen={_client.Generation} wait={ElapsedMs(_openedAt)}ms revision={revision} people={participants.Count} host={isHost}");
+            _attemptNumber = 0;
             Revision = revision;
             IsHost = isHost;
             if (!isHost) _storage.SaveHostToken(RoomCode, null);
@@ -575,6 +597,7 @@ namespace PhasOverlay.Link
             if (revision <= Revision) return false;
             if (Revision >= 0 && revision != Revision + 1)
             {
+                Log($"revision gap gen={_client.Generation} had={Revision} got={revision}, resyncing");
                 _ = ForceResyncAsync();
                 return false;
             }
@@ -613,6 +636,7 @@ namespace PhasOverlay.Link
             if (!HasExactKeys(message, "type", "code", "message")) return;
             if (!TryString(message, "code", out string code) || code.Length > 64) return;
             if (!TryString(message, "message", out string notice) || notice.Length > 256) return;
+            Log($"server error code={SafeCode(code)}");
             if (code is "room_not_found" or "content_mismatch" or "schema_mismatch"
                 or "protocol_mismatch" or "room_full" or "identity_in_use")
             {
@@ -681,7 +705,7 @@ namespace PhasOverlay.Link
                 return new RemoteChange { Field = field, Key = key, BoolValue = flag };
             }
 
-            if (field is "evidence" or "card")
+            if (field is "evidence" or "card" or "check")
             {
                 if (!TryInt(change, "value", out int value)) return null;
                 return new RemoteChange { Field = field, Key = key, IntValue = value };
@@ -761,6 +785,7 @@ namespace PhasOverlay.Link
 
         private void SetStatus(LinkStatus status, string notice)
         {
+            if (status != Status) Log($"status {Status} -> {status} gen={_client.Generation}");
             Status = status;
             _notice = notice;
             RaiseChanged();
@@ -816,11 +841,20 @@ namespace PhasOverlay.Link
         private Task RecoverConnectionAsync(int generation, string reason, bool scheduleReconnect = true)
         {
             if (_lifetime.IsCancellationRequested || generation != _client.Generation) return Task.CompletedTask;
+            Log($"recover gen={generation} reason={reason} after={ElapsedMs(_openedAt)}ms");
             CancelSnapshotDeadline(generation);
             _client.Abort();
             if (scheduleReconnect && !_lifetime.IsCancellationRequested) ScheduleReconnect();
             return Task.CompletedTask;
         }
+
+        private static long ElapsedMs(long since) => (long)Stopwatch.GetElapsedTime(since).TotalMilliseconds;
+
+        private string ConnectedFor() =>
+            Status == LinkStatus.Connected ? $" connected={(long)Stopwatch.GetElapsedTime(_connectedAt).TotalSeconds}s" : "";
+
+        private static string SafeCode(string code) =>
+            code.Length > 0 && code.All(c => c is (>= 'a' and <= 'z') or '_') ? code : "other";
 
         private void CancelSnapshotDeadline(int? generation = null)
         {
