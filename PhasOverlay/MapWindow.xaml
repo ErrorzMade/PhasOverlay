@@ -269,7 +269,7 @@
     </Window.Resources>
 
     <Border Background="{DynamicResource G_windowBackground_F2111112}" CornerRadius="8" BorderBrush="{DynamicResource G_outline_FF252528}"
-            BorderThickness="1" Effect="{StaticResource PanelShadow}">
+            BorderThickness="1" Effect="{StaticResource PanelShadow}" UseLayoutRounding="True">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -486,8 +486,9 @@
                                 CornerRadius="6" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1"
                                 HorizontalAlignment="Left" VerticalAlignment="Top" Padding="8"
                                 IsHitTestVisible="False" Effect="{StaticResource PanelShadow}">
-                            <StackPanel>
-                                <Image x:Name="ShotImage" MaxWidth="360" MaxHeight="240" Stretch="Uniform"/>
+                            <StackPanel UseLayoutRounding="True">
+                                <Image x:Name="ShotImage" MaxWidth="360" MaxHeight="240" Stretch="Uniform"
+                                       RenderOptions.BitmapScalingMode="HighQuality"/>
                                 <TextBlock x:Name="ShotTitle" Foreground="{DynamicResource TextStrongBrush}" FontSize="13" FontWeight="Bold" Margin="2,8,2,0"/>
                                 <TextBlock x:Name="ShotRoom" Foreground="{DynamicResource B_FF888888}" FontSize="11" Margin="2,3,2,0"/>
                             </StackPanel>

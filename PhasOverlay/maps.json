@@ -1,6 +1,6 @@
 ﻿{
   "schemaVersion": 1,
-  "dataVersion": 6,
+  "dataVersion": 9,
   "possessions": [
     {
       "item": "Ouija Board",
@@ -45,17 +45,17 @@
             {
               "kind": "powerbox",
               "item": "Power Box",
-              "x": 0.4852,
-              "y": 0.4426,
+              "x": 0.526,
+              "y": 0.8834,
               "room": "Basement",
               "image": ""
             },
             {
               "kind": "cursed",
               "item": "Summoning Circle",
-              "x": 0.38,
-              "y": 0.3879,
-              "room": "Basement",
+              "x": 0.2621,
+              "y": 0.7918,
+              "room": "Basement Office",
               "image": "Images/Cursed/Edgefield/edgefieldsummoningcircle.jpg"
             }
           ]
@@ -67,41 +67,25 @@
             {
               "kind": "powerbox",
               "item": "Power Box",
-              "x": 0.8248,
-              "y": 0.8738,
+              "x": 0.5867,
+              "y": 0.8397,
               "room": "Garage",
               "image": ""
             },
             {
               "kind": "cursed",
-              "item": "Music Box",
-              "x": 0.3757,
-              "y": 0.5925,
-              "room": "Living Room",
-              "image": "Images/Cursed/Edgefield/edgefieldmusicbox.jpg"
-            },
-            {
-              "kind": "cursed",
-              "item": "Haunted Mirror",
-              "x": 0.5619,
-              "y": 0.7542,
-              "room": "Hallway",
-              "image": "Images/Cursed/Edgefield/edgefieldmirror.jpg"
-            },
-            {
-              "kind": "cursed",
               "item": "Ouija Board",
-              "x": 0.2531,
-              "y": 0.2434,
-              "room": "Utility",
+              "x": 0.2528,
+              "y": 0.3638,
+              "room": "Kitchen",
               "image": "Images/Cursed/Edgefield/edgefieldboard.jpg"
             },
             {
               "kind": "cursed",
               "item": "Tarot Cards",
-              "x": 0.4993,
-              "y": 0.8249,
-              "room": "Hallway",
+              "x": 0.1655,
+              "y": 0.7675,
+              "room": "Living Room",
               "image": "Images/Cursed/Edgefield/edgefieldtarot.jpg"
             }
           ]
@@ -112,19 +96,35 @@
           "markers": [
             {
               "kind": "cursed",
-              "item": "Monkey Paw",
-              "x": 0.6995,
-              "y": 0.3041,
-              "room": "Orange Bedroom",
-              "image": "Images/Cursed/Edgefield/edgefieldmonkeypaw.jpg"
+              "item": "Music Box",
+              "x": 0.7071,
+              "y": 0.4737,
+              "room": "Office",
+              "image": "Images/Cursed/Edgefield/edgefieldmusicbox.jpg"
             },
             {
               "kind": "cursed",
               "item": "Voodoo Doll",
-              "x": 0.1843,
-              "y": 0.8042,
-              "room": "Large Blue Bedroom",
+              "x": 0.7199,
+              "y": 0.3014,
+              "room": "Nursery",
               "image": "Images/Cursed/Edgefield/edgefieldvoodoo.jpg"
+            },
+            {
+              "kind": "cursed",
+              "item": "Haunted Mirror",
+              "x": 0.1743,
+              "y": 0.3603,
+              "room": "Princess Bedroom",
+              "image": "Images/Cursed/Edgefield/edgefieldmirror.jpg"
+            },
+            {
+              "kind": "cursed",
+              "item": "Monkey Paw",
+              "x": 0.178,
+              "y": 0.7545,
+              "room": "Gamer Bedroom",
+              "image": "Images/Cursed/Edgefield/edgefieldmonkeypaw.jpg"
             }
           ]
         }

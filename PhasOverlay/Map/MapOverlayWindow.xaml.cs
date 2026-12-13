@@ -359,8 +359,9 @@ namespace PhasOverlay
             double x = Math.Clamp(host.X + 22, 0, Math.Max(0, PlanHost.ActualWidth - w));
             double y = Math.Clamp(host.Y + 22, 0, Math.Max(0, PlanHost.ActualHeight - h));
 
-            Canvas.SetLeft(ShotPopover, x);
-            Canvas.SetTop(ShotPopover, y);
+            var at = PixelSnap.Snap(ShotLayer, new Point(x, y));
+            Canvas.SetLeft(ShotPopover, at.X);
+            Canvas.SetTop(ShotPopover, at.Y);
         }
 
         private void HideShot()

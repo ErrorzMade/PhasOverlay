@@ -397,7 +397,12 @@ namespace PhasOverlay
         {
             _tutorialStep = _tutorialQueue[_tutorialIndex].Step;
 
-            if (_tutorialStep == EvidenceTutorialStep.GameSettings)
+            if (_tutorialStep is EvidenceTutorialStep.ConfirmEvidence or EvidenceTutorialStep.RuleOutEvidence && _evidenceGivenLimit == 0)
+            {
+                // At 0 evidence the list these steps point at is replaced by the checklist.
+                SetTutorialMatch(TutorialDifficultyProfessional);
+            }
+            else if (_tutorialStep == EvidenceTutorialStep.GameSettings)
             {
                 ResetTracker();
                 SetTutorialMatch(TutorialDifficultyProfessional);

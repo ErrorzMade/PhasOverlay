@@ -481,7 +481,8 @@ namespace PhasOverlay
             double y = centre.Y - h / 2;
             x = Math.Max(edge, Math.Min(x, vw - w - edge));
             y = Math.Max(edge, Math.Min(y, vh - h - edge));
-            ShotPopover.Margin = new Thickness(x, y, 0, 0);
+            var at = ShotPopover.Parent is Visual parent ? PixelSnap.Snap(parent, new Point(x, y)) : new Point(x, y);
+            ShotPopover.Margin = new Thickness(at.X, at.Y, 0, 0);
         }
 
         private void HideShot()

@@ -33,8 +33,9 @@
             <Canvas x:Name="ShotLayer" IsHitTestVisible="False">
                 <Border x:Name="ShotPopover" Visibility="Collapsed" Background="#F21A1A1D"
                         CornerRadius="6" BorderBrush="#FFB455FF" BorderThickness="1" Padding="9">
-                    <StackPanel>
-                        <Image x:Name="ShotImage" MaxWidth="440" MaxHeight="260" Stretch="Uniform"/>
+                    <StackPanel UseLayoutRounding="True">
+                        <Image x:Name="ShotImage" MaxWidth="440" MaxHeight="260" Stretch="Uniform"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
                         <TextBlock x:Name="ShotTitle" Foreground="White" FontSize="13" FontWeight="Bold" Margin="2,8,2,0"/>
                         <TextBlock x:Name="ShotRoom" Foreground="#FF888888" FontSize="11" Margin="2,3,2,0"/>
                     </StackPanel>
