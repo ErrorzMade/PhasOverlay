@@ -1,37 +1,54 @@
-# Notices and attributions
+# NOTICE
 
 PhasOverlay
 Copyright (C) 2026 ErrorzMade
 
-This program is free software: you can redistribute it and/or modify it under
-the terms of the GNU Affero General Public License as published by the Free
-Software Foundation, either version 3 of the License, or (at your option) any
-later version. See [LICENSE](LICENSE) for the full text.
+The source code of PhasOverlay is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any later
+version.
 
 This program is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+PARTICULAR PURPOSE. See the [GNU Affero General Public License](LICENSE) for more
+details.
+
+The AGPL does not cover the artwork, icons, photos and third-party software listed below.
+Each has its own terms.
 
 ---
 
-## Third-party attribution
+## Artwork: all rights reserved
 
-### Phasmophobia Cheat Sheet by Ty Bayn (Zero-Network)
+- **Map floor plans** in `PhasOverlay/Images/Plans/`, drawn by hand for PhasOverlay.
+  Copyright (C) 2026 ErrorzMade. This covers the drawings, not Phasmophobia's own map
+  layouts, which belong to Kinetic Games.
+- **Solid cursed possession icons** in `PhasOverlay/Images/Icons/Possessions/Solid/`, made
+  for PhasOverlay by [qzxotc](https://www.twitch.tv/qzxotc_ttv) and used with permission.
 
-<https://tybayn.github.io/phasmo-cheat-sheet/> · <https://github.com/tybayn/phasmo-cheat-sheet>
+You may not copy, modify, redistribute or use this artwork in another project without
+written permission. If you share your own version of PhasOverlay, remove or replace it.
+Sharing an unmodified official PhasOverlay download is fine.
 
-Licensed **GNU AGPLv3**. PhasOverlay's ghost information (the roster in `ghosts.json`: evidence,
-speeds, sanity thresholds and behavioural tells) is derived from that cheat sheet.
-PhasOverlay is licensed under the AGPLv3 in part to remain consistent with this upstream work.
+## Ghost data
 
-### Solid possession icons
+Ghost information is derived from the
+[Phasmophobia Cheat Sheet](https://tybayn.github.io/phasmo-cheat-sheet/)
+([source](https://github.com/tybayn/phasmo-cheat-sheet)), copyright Ty Bayn
+(Zero-Network), licensed under the GNU AGPLv3. It has been modified for PhasOverlay
+since July 2026 and stays under the AGPLv3.
 
-The seven solid cursed possession icons on the maps, the default set, are drawn by qzxotc.
+Ghost, map, theme and weekly challenge data are loaded from
+[ErrorzMade/PhasOverlay-data](https://github.com/ErrorzMade/PhasOverlay-data).
 
-### Tinted possession icons from Flaticon
+## Third-party icons
 
-The seven tinted cursed possession icons on the maps are Flaticon free icons, used under the
-[Flaticon free licence](https://www.flaticon.com/legal), which requires this attribution.
+### Tinted cursed possession icons
+
+From [Flaticon](https://www.flaticon.com/), used under the
+[Flaticon license](https://www.flaticon.com/legal) with attribution. They are recolored in
+the app. They are not covered by the AGPL, so get them from Flaticon if you want to use
+them yourself.
 
 | Icon | Source | Author |
 |---|---|---|
@@ -43,32 +60,31 @@ The seven tinted cursed possession icons on the maps are Flaticon free icons, us
 | Monkey Paw | [Zombie hand](https://www.flaticon.com/free-icon/zombie-hand_18930717) | [POD Gladiator](https://www.flaticon.com/authors/pod-gladiator) |
 | Summoning Circle | [Pentagram](https://www.flaticon.com/free-icon/pentagram_18022107) | [Fantasyou](https://www.flaticon.com/authors/fantasyou) |
 
-### Velopack
+### Copy and tick icons
 
-<https://velopack.io/> · <https://github.com/velopack/velopack>
+From [Material Icons](https://github.com/google/material-design-icons) by Google, licensed
+under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
-Copyright © Velopack Ltd. Licensed under the **MIT License**. PhasOverlay's installer and in-app
-updates are built with Velopack.
+## Third-party software
 
-### Phasmophobia by Kinetic Games
+The download includes this software. The license texts are in
+[THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 
-<https://www.kineticgames.co.uk/>
+- [Velopack](https://github.com/velopack/velopack) (MIT), for the installer and updates. The
+  portable version does not include it.
+- [.NET](https://github.com/dotnet/runtime), including WPF and Windows Forms (MIT).
 
-Phasmophobia and all related names, marks and game content are the property of Kinetic Games.
-**PhasOverlay is an unofficial, fan-made companion tool. It is not affiliated with, endorsed by,
-or associated with Kinetic Games.** It does not read from, write to, inject into, or otherwise
-interact with the game process. Every action is triggered manually by the user via hotkeys.
+## Phasmophobia and Kinetic Games
 
----
+Phasmophobia, its names, trademarks and game content are the property of
+[Kinetic Games](https://www.kineticgames.co.uk/). PhasOverlay is an unofficial, fan-made
+tool created by ErrorzMade. It is not affiliated with, endorsed by, sponsored by, or
+associated with Kinetic Games.
 
-## Scope of this licence
+These files show the game, and the game imagery in them belongs to Kinetic Games:
 
-The AGPLv3 grant above covers the PhasOverlay source code authored in this repository.
+- Map exterior shots in `PhasOverlay/Images/MapOverview/`
+- Possession photos in `PhasOverlay/Images/Cursed/`
 
-It does **not** purport to grant any rights in third-party material, including any game-derived
-names, imagery or audio. Rights in such material remain with their respective owners, and this
-licence is not a claim of ownership over them.
-
-The solid cursed possession icons were made for PhasOverlay by qzxotc and are used with permission.
-They are not licensed under the AGPL. All rights reserved. You may not copy, modify, redistribute or
-use them in another project without written permission.
+PhasOverlay never reads or changes Phasmophobia, its memory or its files. It can only tell
+whether the game is open, for how long, and if it's in front.
