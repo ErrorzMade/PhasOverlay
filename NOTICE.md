@@ -68,3 +68,7 @@ The AGPLv3 grant above covers the PhasOverlay source code authored in this repos
 It does **not** purport to grant any rights in third-party material, including any game-derived
 names, imagery or audio. Rights in such material remain with their respective owners, and this
 licence is not a claim of ownership over them.
+
+The solid cursed possession icons were made for PhasOverlay by qzxotc and are used with permission.
+They are not licensed under the AGPL. All rights reserved. You may not copy, modify, redistribute or
+use them in another project without written permission.
