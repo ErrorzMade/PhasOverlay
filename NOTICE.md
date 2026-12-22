@@ -86,5 +86,5 @@ These files show the game, and the game imagery in them belongs to Kinetic Games
 - Map exterior shots in `PhasOverlay/Images/MapOverview/`
 - Possession photos in `PhasOverlay/Images/Cursed/`
 
-PhasOverlay never reads or changes Phasmophobia, its memory or its files. It can only tell
-whether the game is open, for how long, and if it's in front.
+PhasOverlay never touches Phasmophobia's memory or files. You trigger every timer
+and toggle yourself.

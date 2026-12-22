@@ -1,4 +1,4 @@
-<sub>⚠ PhasOverlay never reads or changes Phasmophobia, its memory or its files. It can only tell whether the game is open, for how long, and if it's in front. You trigger every timer and toggle yourself.</sub>
+<sub>⚠ PhasOverlay never touches Phasmophobia's memory or files. You trigger every timer and toggle yourself.</sub>
 
 <img width="1600" height="400" alt="GitHubBannerTransparent" src="https://github.com/user-attachments/assets/1f276900-b61d-4537-9d82-a24c0d2bd4b1" />
 
